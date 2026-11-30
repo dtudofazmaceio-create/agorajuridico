@@ -6166,6 +6166,7 @@ PÚBLICO: ${publico || 'estudantes de graduação em Direito'}
 NÚMERO DE AULAS EM VÍDEO: ${aulas}
 DURAÇÃO DOS VÍDEOS: em média ${dm} minutos cada (aceitável de ${dMin} a ${dMax} minutos)
 ORDEM DAS AULAS: sequência cronológica do conteúdo, do primeiro ao último assunto; séries de vídeos SEMPRE a partir do episódio 1, sem pular episódios (no portal, a primeira aula do curso é a aula 1)
+PROFESSOR: um ÚNICO professor leciona todas as videoaulas do curso (não misture professores)
 CAPA DO CURSO: sim, coerente com a matéria e o assunto do curso
 NÚMERO DE QUESTÕES DA AVALIAÇÃO FINAL: ${questoes}
 MATERIAL EM PDF: ${!ap ? 'não precisa' : material === 'unico' ? `uma apostila única para o curso inteiro, com ${tm[0]} (${tm[1]})` : `uma apostila para cada módulo, cada uma com ${tm[0]} (${tm[1]})`}
@@ -6178,9 +6179,17 @@ O QUE FAZER
    - quando houver evolução histórica ou mudança na lei, apresente na ordem dos acontecimentos (regra antiga, a lei que mudou, regra atual);
    - a ordem dos módulos e das aulas no JSON é exatamente a ordem em que o aluno vai assistir;
    - o Módulo 1 traz a base do tema (conceito, classificação, momento e forma); os módulos seguintes tratam cada instituto separadamente, do geral para o específico (exemplo: Módulo 1, noções gerais das exceções; Módulo 2, exceção de suspeição; Módulo 3, exceção de incompetência).
-2. Para cada aula, PESQUISE NO YOUTUBE e escolha um vídeo que exista de verdade:
+2. ESCOLHA UM ÚNICO PROFESSOR para o curso inteiro (regra obrigatória), para que o aluno acompanhe uma só linha de raciocínio, didática e terminologia do início ao fim:
+   - com o plano de módulos pronto, pesquise no YouTube professores que tenham uma série, playlist ou curso sobre o tema (busque, por exemplo, o tema com "curso completo", "aula 1" ou "playlist");
+   - compare de 2 a 4 professores candidatos e escolha o que cobrir o maior número de aulas do plano com qualidade: conteúdo jurídico correto e atualizado, boa didática, bom áudio e canal confiável (universidades, escolas da magistratura e do Ministério Público, tribunais, OAB, Defensorias, cursos jurídicos reconhecidos ou o canal do próprio professor);
+   - dê preferência, nesta ordem: (a) uma playlist ou curso completo do professor escolhido; (b) vídeos avulsos do mesmo professor, ainda que publicados em canais diferentes (por exemplo, o canal dele e o de um cursinho onde ele leciona);
+   - confirme em cada vídeo que é esse professor quem leciona (título, descrição, apresentação no início do vídeo). Não use vídeos em que ele só participa como convidado de outro professor;
+   - se o professor escolhido não tiver vídeo para algum tópico, NÃO use outro professor. Primeiro ajuste o plano: reorganize os módulos ou junte tópicos para aproveitar as aulas que ele tem, sem quebrar a sequência cronológica. Se o tópico for essencial e continuar sem vídeo, trate-o na apostila do módulo e explique isso em "observacao" na aula mais próxima;
+   - se nenhum professor cobrir ao menos metade do plano, use o que mais cobriu e reduza o número de aulas em vez de misturar professores; explique isso em "observacao" da primeira aula;
+   - preencha "instrutor" com o nome completo do professor escolhido (com "Prof." ou "Profa.") e repita exatamente o mesmo nome no campo "professor" de TODAS as aulas.
+3. Para cada aula, PESQUISE NO YOUTUBE, entre os vídeos do professor escolhido, e escolha um vídeo que exista de verdade:
    - em português do Brasil, com boa qualidade de áudio e conteúdo jurídico correto e atualizado;
-   - de preferência de canais confiáveis: universidades, escolas da magistratura e do Ministério Público, tribunais (STF, STJ, TV Justiça), OAB, Defensorias e professores de Direito reconhecidos;
+   - sempre do professor escolhido no item 2;
    - DURAÇÃO: escolha vídeos com cerca de ${dm} minutos, entre ${dMin} e ${dMax} minutos; a média de todas as aulas deve ficar perto de ${dm} minutos. Se o melhor vídeo sobre um assunto for muito mais longo, prefira outro; não use cortes curtos nem aulas de várias horas;
    - SÉRIES DE VÍDEOS (regra obrigatória): antes de usar um vídeo, verifique se ele faz parte de uma série ou playlist. Sinais: "Aula N", "Parte N", algarismos romanos (I, II, III), o mesmo prefixo no título de vários vídeos (ex.: "Questões e Processos Incidentes - ..."), a mesma data de publicação e a mesma descrição padrão do canal. Se fizer parte:
        a) procure os episódios ANTERIORES da mesma série (pesquise o prefixo do título com "I", "Parte 1", "Aula 1" e o nome do canal) até achar o primeiro;
@@ -6191,26 +6200,26 @@ O QUE FAZER
    - evite vídeos com a legislação desatualizada, cortes de lives sem contexto e conteúdo sensacionalista;
    - use o link completo no formato https://www.youtube.com/watch?v=XXXXXXXXXXX;
    - CONFIRME que cada link abre o vídeo indicado. NUNCA invente links. Se não encontrar um vídeo adequado para uma aula, deixe "url" vazio e explique em "observacao".
-3. Informe a duração real de cada vídeo, em minutos, e o nome do canal, conferido na página do vídeo. Se não conseguir confirmar a duração, estime e escreva "duração estimada" em "observacao".
-4. Escreva uma descrição curta de cada aula: o que o aluno vai aprender e o que observar no vídeo. Se o vídeo fizer parte de uma série, comece a descrição pela posição dele na série de origem (ex.: "Aula 2 da série da Trilhante." ou "Parte I da série de exceções da Kultivi.").
-${ap ? `5. Escreva ${material === 'unico' ? 'a apostila do curso' : 'uma apostila para cada módulo'}. O portal transforma o texto em PDF sozinho, com a identidade visual do portal; você só escreve o texto. Regras:
+4. Informe a duração real de cada vídeo, em minutos, o nome do professor e o nome do canal, conferido na página do vídeo. Se não conseguir confirmar a duração, estime e escreva "duração estimada" em "observacao".
+5. Escreva uma descrição curta de cada aula: o que o aluno vai aprender e o que observar no vídeo. Se o vídeo fizer parte de uma série, comece a descrição pela posição dele na série de origem (ex.: "Aula 2 da série da Trilhante." ou "Parte I da série de exceções da Kultivi.").
+${ap ? `6. Escreva ${material === 'unico' ? 'a apostila do curso' : 'uma apostila para cada módulo'}. O portal transforma o texto em PDF sozinho, com a identidade visual do portal; você só escreve o texto. Regras:
    - texto ORIGINAL, escrito por você, em português do Brasil, linguagem clara e didática para ${publico || 'estudantes de graduação em Direito'}; não copie trechos de livros, artigos ou sites;
-   - acompanhe a sequência dos vídeos do módulo e aprofunde o que eles explicam, inclusive os episódios introdutórios de uma série incluídos por causa da regra de séries;
+   - acompanhe a sequência dos vídeos do módulo e aprofunde o que eles explicam, com a mesma abordagem e a mesma terminologia do professor dos vídeos, inclusive os episódios introdutórios de uma série incluídos por causa da regra de séries;
    - quando o curso tratar de institutos parecidos (ex.: suspeição x incompetência, suspeição x impedimento), feche a apostila do último módulo com um "Quadro comparativo" em tópicos (garantia protegida, alvo, forma, quem julga, efeitos, recurso);
    - estrutura sugerida: introdução; conceitos e fundamentos; base legal (cite a lei com número e ano e o artigo, por exemplo "art. 302 do Código de Processo Penal (Decreto-Lei 3.689/1941)", e transcreva só os trechos essenciais, como citação); posições da doutrina e da jurisprudência; um caso prático comentado; um quadro de "Pontos-chave" em tópicos; e "Para revisar", com 3 a 5 perguntas;
    - use SOMENTE a legislação em vigor e, se houve mudança recente, diga qual foi a lei que alterou;
    - NUNCA invente súmulas, julgados, números de processos, artigos ou autores. Cite súmula ou tese somente quando tiver certeza do número e do conteúdo; na dúvida, explique o entendimento sem citar número;
    - formate o texto com estas marcações simples (o portal as converte no PDF): "## " no início da linha para títulos de seção, "### " para subtítulos, "- " para itens de lista, "1. " para listas numeradas, "> " para citações de artigos de lei, **negrito** para termos importantes e uma linha em branco entre parágrafos. Não use tabelas, imagens nem links;
    - no JSON, o texto fica no campo "conteudo", numa única string, com as quebras de linha escritas como \\n.
-6. ` : '5. '}Crie a CAPA do curso, coerente com a matéria e com o assunto. O portal monta a imagem final (1280×720) com o título, a área e o nome do portal; você define o conceito visual e desenha a ilustração:
+7. ` : '6. '}Crie a CAPA do curso, coerente com a matéria e com o assunto. O portal monta a imagem final (1280×720) com o título, a área e o nome do portal; você define o conceito visual e desenha a ilustração:
    - "conceito": a ideia da capa em uma frase, ligada ao tema (por exemplo: Direito Penal, algemas e grades; Direito Ambiental, folhas e água; Direito de Família, casa e pessoas estilizadas; Direito do Trabalho, engrenagens e ferramentas; Direito Tributário, moedas e gráficos; Processo, martelo e autos);
    - "simbolo": o símbolo de reserva que mais combina com a matéria, escolhido nesta lista: ${Object.keys(CAPA_SIMBOLOS).join(', ')};
    - "corFundo" (uma cor ESCURA) e "corDestaque" (uma cor clara que contraste com o fundo), em hexadecimal (#RRGGBB), que combinem com o assunto e sejam sóbrias, adequadas a um curso de Direito;
    - "chamada": uma frase curta para a capa, com até 60 caracteres, que convide o aluno a fazer o curso;
    - "svg": uma ilustração vetorial ORIGINAL que represente o assunto, em estilo plano e elegante (linhas e formas geométricas simples), com viewBox "0 0 600 600" e fundo transparente (não desenhe retângulo de fundo). Use de 2 a 4 cores em harmonia com "corFundo" e "corDestaque", pensadas para aparecer sobre fundo escuro. Use somente os elementos svg, g, path, circle, ellipse, rect, line, polyline, polygon e linearGradient. É PROIBIDO: texto, letras ou números; logotipos, marcas, brasões, bandeiras e símbolos oficiais; pessoas reais ou reconhecíveis; imagens externas, scripts e links. Escreva os atributos do SVG com aspas simples, para não quebrar o JSON, e mantenha o SVG com até 6.000 caracteres;
    - opcional: se você também gera imagens, crie uma imagem capa.png de 1280×720, sem nenhum texto, com o mesmo conceito; eu posso enviá-la depois no editor do curso.
-${ap ? '7' : '6'}. Elabore a avaliação final com base no conteúdo das aulas${ap ? ' e das apostilas' : ''}: questões de múltipla escolha, com 5 alternativas (A a E), apenas UMA correta, alternativas erradas plausíveis e uma explicação que diga por que a correta está certa. Sem "todas as anteriores" ou "nenhuma das anteriores". Misture questões fáceis, médias e difíceis. Distribua as questões por todos os módulos, na ordem do curso (as primeiras sobre o Módulo 1), e varie a posição da alternativa correta (índices de 0 a 4), sem repetir a mesma posição em sequência. Na explicação, cite o fundamento (artigo de lei e, se houver certeza, a súmula).
-${ap ? '8' : '7'}. Antes de entregar, revise: links conferidos, capa coerente com o assunto e SVG sem texto, módulos e aulas na sequência cronológica do conteúdo, cada série de vídeos começando no seu episódio 1 e sem episódios pulados, nomes dos módulos idênticos em "aulas" e "materiais", duração dos vídeos perto de ${dm} minutos (média geral), ${ap ? 'leis e artigos citados nas apostilas conferidos, ' : ''}uma única alternativa correta por questão e JSON válido (aspas duplas, sem vírgula sobrando, sem comentários${ap ? ', aspas dentro dos textos escapadas como \\"' : ''}).
+${ap ? '8' : '7'}. Elabore a avaliação final com base no conteúdo das aulas${ap ? ' e das apostilas' : ''}: questões de múltipla escolha, com 5 alternativas (A a E), apenas UMA correta, alternativas erradas plausíveis e uma explicação que diga por que a correta está certa. Sem "todas as anteriores" ou "nenhuma das anteriores". Misture questões fáceis, médias e difíceis. Distribua as questões por todos os módulos, na ordem do curso (as primeiras sobre o Módulo 1), e varie a posição da alternativa correta (índices de 0 a 4), sem repetir a mesma posição em sequência. Na explicação, cite o fundamento (artigo de lei e, se houver certeza, a súmula). As questões seguem a abordagem do professor dos vídeos.
+${ap ? '9' : '8'}. Antes de entregar, revise: links conferidos, o MESMO professor em todas as aulas (igual ao campo "instrutor"), capa coerente com o assunto e SVG sem texto, módulos e aulas na sequência cronológica do conteúdo, cada série de vídeos começando no seu episódio 1 e sem episódios pulados, nomes dos módulos idênticos em "aulas" e "materiais", duração dos vídeos perto de ${dm} minutos (média geral), ${ap ? 'leis e artigos citados nas apostilas conferidos, ' : ''}uma única alternativa correta por questão e JSON válido (aspas duplas, sem vírgula sobrando, sem comentários${ap ? ', aspas dentro dos textos escapadas como \\"' : ''}).
 
 ENTREGA
 Entregue o curso como um ARQUIVO chamado curso.json, para download. Se você não puder criar arquivos, responda SOMENTE com o conteúdo JSON, sem texto antes ou depois, para eu salvar como curso.json. Use exatamente este formato:
@@ -6218,7 +6227,7 @@ Entregue o curso como um ARQUIVO chamado curso.json, para download. Se você nã
   "titulo": "Título do curso",
   "subtitulo": "O curso em uma frase",
   "area": "Disciplina do Direito (ex.: Direito Penal)",
-  "instrutor": "Curadoria: nome do portal ou do professor responsável",
+  "instrutor": "Prof. ou Profa. Nome completo do professor que leciona TODAS as videoaulas",
   "cargaHoraria": 10,
   "descricao": "Dois ou três parágrafos: o que o aluno aprende, para quem é e pré-requisitos.",
   "notaMinima": 60,
@@ -6236,6 +6245,7 @@ Entregue o curso como um ARQUIVO chamado curso.json, para download. Se você nã
       "modulo": "Módulo 1: Nome do módulo",
       "titulo": "Título da aula",
       "url": "https://www.youtube.com/watch?v=XXXXXXXXXXX",
+      "professor": "O mesmo nome do campo instrutor",
       "canal": "Nome do canal no YouTube",
       "duracao": 25,
       "descricao": "O que o aluno aprende nesta aula.",
@@ -6262,13 +6272,13 @@ Entregue o curso como um ARQUIVO chamado curso.json, para download. Se você nã
 "correta" é o índice (0 a 4) da alternativa certa. "duracao", "cargaHoraria" e "notaMinima" são números ("notaMinima": o aluno precisa de nota acima desse valor para o certificado). "acesso" é "todos" (qualquer aluno cadastrado) ou "assinantes".${ap ? ` Em "materiais", ${material === 'unico' ? 'traga uma única apostila' : 'traga uma apostila por módulo, na ordem dos módulos'}; cada apostila vira uma aula em PDF no fim do seu módulo.` : ''}${ap && tamanho !== 'curta' ? '\n\nSe a resposta ficar longa demais para caber numa mensagem, entregue o arquivo curso.json para download; se não puder, envie o JSON em partes, avisando "continua", até o fim.' : ''}`;
 }
 const MODELO_CURSO = {
-  titulo: 'Título do curso', subtitulo: 'O curso em uma frase', area: 'Direito Penal', instrutor: 'Profa. Nome da Professora', cargaHoraria: 10,
+  titulo: 'Título do curso', subtitulo: 'O curso em uma frase', area: 'Direito Penal', instrutor: 'Prof. ou Profa. Nome completo do professor que leciona TODAS as videoaulas', cargaHoraria: 10,
   descricao: 'O que o aluno aprende, para quem é o curso e os pré-requisitos.', notaMinima: 60, acesso: 'todos',
   capa: { conceito: 'Algemas e grades estilizadas, em linhas finas', simbolo: 'algemas', corFundo: '#1B2A41', corDestaque: '#E3C27A', chamada: 'Do flagrante à audiência de custódia, passo a passo',
     svg: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'><g fill='none' stroke='#E3C27A' stroke-width='10' stroke-linecap='round'><circle cx='220' cy='360' r='90'/><circle cx='380' cy='360' r='90'/><path d='M220 270v-50a40 40 0 0 1 40-40h80a40 40 0 0 1 40 40v50'/></g><g stroke='#8FA3C2' stroke-width='6' opacity='.6'><line x1='120' y1='120' x2='120' y2='500'/><line x1='480' y1='120' x2='480' y2='500'/></g></svg>" },
   aulas: [
-    { modulo: 'Módulo 1: Introdução', titulo: 'Título da primeira aula', url: 'https://www.youtube.com/watch?v=XXXXXXXXXXX', canal: 'Nome do canal', duracao: 25, descricao: 'O que o aluno aprende nesta aula.' },
-    { modulo: 'Módulo 1: Introdução', titulo: 'Título da segunda aula', url: 'https://youtu.be/XXXXXXXXXXX', canal: 'Nome do canal', duracao: 30, descricao: '' }
+    { modulo: 'Módulo 1: Introdução', titulo: 'Título da primeira aula', url: 'https://www.youtube.com/watch?v=XXXXXXXXXXX', professor: 'O mesmo nome do campo instrutor', canal: 'Nome do canal', duracao: 25, descricao: 'O que o aluno aprende nesta aula.', observacao: '' },
+    { modulo: 'Módulo 1: Introdução', titulo: 'Título da segunda aula', url: 'https://youtu.be/XXXXXXXXXXX', professor: 'O mesmo nome do campo instrutor', canal: 'Nome do canal', duracao: 30, descricao: '', observacao: '' }
   ],
   materiais: [
     { modulo: 'Módulo 1: Introdução', titulo: 'Apostila do módulo 1', descricao: 'Resumo do conteúdo do módulo.', conteudo: '## Introdução\n\nTexto do primeiro parágrafo, com **termo importante**.\n\n## Base legal\n\n> Art. 1º Texto essencial do artigo (Lei 0.000/0000).\n\n## Pontos-chave\n\n- Primeiro ponto\n- Segundo ponto\n\n## Para revisar\n\n1. Primeira pergunta?\n2. Segunda pergunta?' }
@@ -6349,7 +6359,7 @@ function importarCurso(onCriado, { inicio = 1 } = {}) {
     let d; try { d = extrairJSON($('#imp-json', el).value); } catch (e) { return toast(e.message, true); }
     const titulo = String(d.titulo || '').trim();
     if (titulo.length < 3) return toast('A resposta não tem o título do curso.', true);
-    const aulas = (Array.isArray(d.aulas) ? d.aulas : []).map((a, i) => ({ tipo: a.tipo === 'pdf' ? 'pdf' : 'video', modulo: String(a.modulo || '').trim().slice(0, 80), titulo: String(a.titulo || `Aula ${i + 1}`).trim().slice(0, 140), url: String(a.url || '').trim(), canal: String(a.canal || '').trim(), duracao: Math.max(0, Math.round(Number(a.duracao) || 0)), descricao: String(a.descricao || '').trim().slice(0, 2000), observacao: String(a.observacao || '').trim() }));
+    const aulas = (Array.isArray(d.aulas) ? d.aulas : []).map((a, i) => ({ tipo: a.tipo === 'pdf' ? 'pdf' : 'video', modulo: String(a.modulo || '').trim().slice(0, 80), titulo: String(a.titulo || `Aula ${i + 1}`).trim().slice(0, 140), url: String(a.url || '').trim(), professor: String(a.professor || '').trim().slice(0, 120), canal: String(a.canal || '').trim(), duracao: Math.max(0, Math.round(Number(a.duracao) || 0)), descricao: String(a.descricao || '').trim().slice(0, 2000), observacao: String(a.observacao || '').trim() }));
     let qs = []; try { qs = Array.isArray(d.questoes) && d.questoes.length ? validarQuestoes(JSON.stringify(d.questoes)) : []; } catch { qs = []; }
     const mats = materiaisDoJSON(d);
     for (const m of mats) { try { Object.assign(m, gerarApostilaPDF({ titulo: m.titulo, modulo: m.modulo, curso: titulo, conteudo: m.conteudo })); } catch (e) { console.warn(e); m.erro = true; } }
@@ -6360,13 +6370,17 @@ function importarCurso(onCriado, { inicio = 1 } = {}) {
     const st = await Promise.all(aulas.map(a => a.tipo === 'pdf' ? false : videoExiste(ytId(a.url))));
     aulas.forEach((a, i) => { a.ok = st[i] === true; a.duvida = st[i] === null; });
     const okN = aulas.filter(a => a.ok || a.duvida).length, nPdf = aulas.filter(a => a.tipo === 'pdf').length;
+    const normProf = n => n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(prof(a|essora|essor)?\.?\s+)/, '').replace(/\s+/g, ' ').trim();
+    const profs = [...aulas.filter(a => a.tipo !== 'pdf' && a.professor).reduce((m, a) => m.has(normProf(a.professor)) ? m : m.set(normProf(a.professor), a.professor), new Map()).values()];
+    if (!String(d.instrutor || '').trim() && profs.length === 1) d.instrutor = profs[0];
     box.innerHTML = `<div class="imp-cab"><div><span class="eyebrow">${esc(d.area || 'Curso online')}</span><h3 style="margin:4px 0">${esc(titulo)}</h3>${d.subtitulo ? `<p class="small muted" style="margin:0">${esc(d.subtitulo)}</p>` : ''}</div>
         <div class="imp-nums"><span><b>${okN}</b> de ${aulas.length} vídeos ok</span><span><b>${mats.filter(m => !m.erro).length}</b> apostila${mats.length === 1 ? '' : 's'} em PDF</span><span><b>${qs.length}</b> questões válidas</span><span><b>${Number(d.cargaHoraria) || '—'}</b> horas</span></div></div>
+      ${profs.length > 1 ? `<div class="demo-hint" style="margin:12px 0">As aulas têm <b>${profs.length} professores diferentes</b> (${profs.map(esc).join(', ')}). O curso deve ter um único professor: peça à IA para refazer a busca só com vídeos de um deles, ou troque as aulas no editor.</div>` : profs.length === 1 ? `<p class="small muted" style="margin:12px 0 0">${ic('user', 13)} Todas as aulas com <b>${esc(profs[0])}</b>.</p>` : ''}
       ${nPdf ? `<div class="demo-hint" style="margin:12px 0">${nPdf} aula(s) em PDF: o arquivo JSON não traz os PDFs. Depois de importar, adicione esses materiais no editor do curso.</div>` : ''}
       ${okN + nPdf < aulas.length ? `<div class="demo-hint" style="margin:12px 0">${aulas.length - okN - nPdf} link(s) não foram encontrados no YouTube (vídeo inexistente, removido ou link inventado). Essas aulas ${'<b>não serão criadas</b>'}; depois você pode adicioná-las no editor com um link correto.</div>` : ''}
       <div class="imp-aulas">${aulas.map((a, i) => `<div class="imp-aula ${a.ok ? '' : a.duvida ? 'duvida' : 'erro'}">
         <span class="ce-th">${ytId(a.url) && a.ok ? `<img src="https://i.ytimg.com/vi/${ytId(a.url)}/mqdefault.jpg" alt="">` : ic(a.tipo === 'pdf' ? 'file' : a.ok ? 'play' : 'lock', 20)}</span>
-        <div class="ce-t"><b>${i + 1}. ${esc(a.titulo)}</b><small>${a.modulo ? esc(a.modulo) + ' · ' : ''}${a.canal ? esc(a.canal) + ' · ' : ''}${a.duracao ? a.duracao + ' min' : ''}</small>
+        <div class="ce-t"><b>${i + 1}. ${esc(a.titulo)}</b><small>${a.modulo ? esc(a.modulo) + ' · ' : ''}${a.professor ? esc(a.professor) + ' · ' : ''}${a.canal ? esc(a.canal) + ' · ' : ''}${a.duracao ? a.duracao + ' min' : ''}</small>
           ${a.tipo === 'pdf' ? '' : a.url ? `<a class="small" href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.url)}</a>` : `<small class="ed-err">Sem link${a.observacao ? `: ${esc(a.observacao)}` : ''}</small>`}</div>
         <span class="badge ${a.ok ? 'ok' : a.duvida || a.tipo === 'pdf' ? 'warn' : 'err'}">${a.tipo === 'pdf' ? 'PDF: anexar no editor' : a.ok ? 'Vídeo encontrado' : a.duvida ? 'Não deu para conferir' : 'Não encontrado'}</span></div>`).join('')}</div>
       <h4 class="imp-sub">${ic('image', 16)} Capa do curso</h4>
