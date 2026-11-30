@@ -676,6 +676,22 @@ td .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .lz-nota{display:flex;gap:6px;align-items:center;margin:-6px 0 14px}
 @media (max-width:1000px){.leis-auto{grid-template-columns:auto 1fr}.leis-auto .la-ac{grid-column:1/-1;justify-content:flex-start}}
 @media (max-width:820px){.leis-auto{grid-template-columns:1fr}.leis-auto .la-ic{display:none}.leis-auto .la-ac .btn{flex:1}}
+/* Vídeos do YouTube sem distrações */
+.yt-limpo{position:relative}
+.yt-veu{position:absolute;left:0;right:0;top:0;bottom:52px;z-index:3;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(13,20,36,.92),rgba(13,20,36,.78));cursor:pointer}
+.yt-veu[hidden]{display:none}
+.yt-veu[data-modo="fim"]{bottom:0;background:rgba(13,20,36,.96)}
+.yt-veu-play{display:inline-flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:14px 26px;background:#fbf9f4;color:var(--toga);font:700 1rem var(--sans);cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.yt-veu-play:hover{transform:scale(1.03)}
+.cur-aula-h{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.btn-foco.on{background:var(--toga);color:#fff}
+.foco-fundo{position:fixed;inset:0;background:rgba(6,9,18,.93);z-index:60;animation:fade .2s}
+body.modo-foco .yt-limpo{z-index:61;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.foco-sair{position:fixed;top:14px;right:14px;z-index:62;display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:8px 14px;font:600 .85rem var(--sans);cursor:pointer}
+body.modo-foco{overflow:hidden}
+.dica-anuncio{display:flex;align-items:flex-start;gap:10px;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--linha-2);color:var(--cinza)}
+.dica-anuncio span{flex:1}.dica-anuncio .icon-btn{flex:none;padding:2px}
+@media (max-width:820px){.yt-veu{bottom:44px}.cur-aula-h{align-items:flex-start;flex-direction:column}}
 /* Leitura somente no portal */
 .player.protegido{position:relative}
 .player.protegido .tampa{position:absolute;top:0;right:0;width:72px;height:60px;background:transparent;z-index:2}
@@ -2922,10 +2938,99 @@ async function viewMateriais(main, _, q) {
   $('#chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; tipo = b.dataset.v; $$('.chip', $('#chips')).forEach(x => x.classList.toggle('on', x === b)); draw(); };
   draw();
 }
+/* ================= Vídeos do YouTube sem distrações =================
+   O anúncio em si é servido pelo YouTube dentro do iframe (outro domínio) e nenhuma página
+   consegue removê-lo por código. O que está ao nosso alcance, e é feito aqui:
+   1. modo de privacidade (youtube-nocookie.com): sem cookies de rastreio; se houver anúncio, ele não é personalizado;
+   2. parâmetros que tiram distrações: sem vídeos relacionados de outros canais (rel=0), sem anotações/cards (iv_load_policy=3);
+   3. iframe em sandbox SEM permissão de abrir janelas: cliques no anúncio, no título ou no logo não levam o aluno
+      para fora do portal (se o vídeo não carregar assim, o player volta sozinho ao modo normal);
+   4. véu do portal ao pausar e ao terminar, por cima da prateleira "Mais vídeos" e da tela final de sugestões;
+   5. modo foco: escurece o resto da tela enquanto o aluno assiste (botão na sala de aula).
+   ===================================================================== */
+const YT_HOST = 'https://www.youtube-nocookie.com';
+const YT_SANDBOX = 'allow-scripts allow-same-origin allow-presentation';
+const ehOrigemYT = o => { try { return /(^|\.)youtube(-nocookie)?\.com$/.test(new URL(o || 'http://x').hostname); } catch { return false; } };
+function ytSrc(id, { inicio = 0, autoplay = false } = {}) {
+  const q = new URLSearchParams({ rel: '0', iv_load_policy: '3', modestbranding: '1', playsinline: '1', enablejsapi: '1', hl: 'pt-BR', cc_lang_pref: 'pt' });
+  if (/^https?:/.test(location.origin)) { q.set('origin', location.origin); q.set('widget_referrer', location.origin); }
+  if (inicio) q.set('start', String(Math.floor(inicio)));
+  if (autoplay) q.set('autoplay', '1');
+  return `${YT_HOST}/embed/${id}?${q}`;
+}
+function ytPlayerHTML(id, { titulo = '', inicio = 0, autoplay = false, domId = '' } = {}) {
+  return `<div class="player embed yt-limpo"><iframe ${domId ? `id="${esc(domId)}"` : ''} class="yt-frame" src="${esc(ytSrc(id, { inicio, autoplay }))}" sandbox="${YT_SANDBOX}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(titulo)}"></iframe>
+    <div class="yt-veu" hidden><button type="button" class="yt-veu-play">${ic('play', 22)}<span>Continuar a aula</span></button></div></div>`;
+}
+/* Liga o controle do portal a um player criado por ytPlayerHTML. Devolve { cmd, sair }. */
+function ytAtivar(iframe, { aoFim = null } = {}) {
+  if (!iframe || iframe.dataset.ytOk) return null;
+  iframe.dataset.ytOk = '1';
+  const caixa = iframe.closest('.yt-limpo'), veu = caixa?.querySelector('.yt-veu'), btn = veu?.querySelector('.yt-veu-play');
+  let vivo = false, estado = -1, tentouSemSandbox = false, tFallback = null;
+  const cmd = (func, args = []) => { try { iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args, id: 'agora', channel: 'widget' }), '*'); } catch {} };
+  const ouvir = () => { try {
+    iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'agora', channel: 'widget' }), '*');
+    for (const ev of ['onStateChange', 'onError']) iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: [ev], id: 'agora', channel: 'widget' }), '*');
+  } catch {} };
+  const semSandbox = () => {   // reserva: se o YouTube recusar o modo protegido, volta ao player normal
+    if (tentouSemSandbox || !iframe.hasAttribute('sandbox')) return;
+    tentouSemSandbox = true; vivo = false;
+    iframe.removeAttribute('sandbox'); const s = iframe.src; iframe.src = 'about:blank'; iframe.src = s;
+  };
+  const mostrarVeu = modo => {
+    if (!veu) return;
+    if (!modo) { veu.hidden = true; return; }
+    veu.hidden = false; veu.dataset.modo = modo;
+    btn.querySelector('span').textContent = modo === 'fim' ? 'Assistir de novo' : 'Continuar a aula';
+  };
+  if (btn) btn.onclick = () => { if (veu.dataset.modo === 'fim') cmd('seekTo', [0, true]); cmd('playVideo'); mostrarVeu(null); };
+  if (veu) veu.addEventListener('click', e => { if (e.target === veu) btn.click(); });
+  iframe.addEventListener('load', () => {
+    ouvir(); setTimeout(ouvir, 1200);
+    clearTimeout(tFallback); tFallback = setTimeout(() => { if (!vivo) semSandbox(); }, 9000);
+  });
+  const msg = ev => {
+    if (!iframe.isConnected) { window.removeEventListener('message', msg); clearTimeout(tFallback); return; }
+    if (ev.source !== iframe.contentWindow || !ehOrigemYT(ev.origin)) return;
+    let d; try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch { return; }
+    if (!d || !d.event) return;
+    vivo = true;
+    if (d.event === 'onError' && Number(d.info) !== 2 && Number(d.info) !== 100) semSandbox();
+    let novo = null;
+    if (d.event === 'onStateChange') novo = Number(d.info);
+    else if (d.event === 'infoDelivery' && typeof d.info?.playerState === 'number') novo = d.info.playerState;
+    if (novo === null || novo === estado) return;
+    estado = novo;
+    if (estado === 1 || estado === 3) mostrarVeu(null);
+    else if (estado === 2) mostrarVeu('pausa');
+    else if (estado === 0) { mostrarVeu('fim'); if (aoFim) try { aoFim(); } catch {} }
+  };
+  window.addEventListener('message', msg);
+  const sair = () => { window.removeEventListener('message', msg); clearTimeout(tFallback); };
+  if (typeof S !== 'undefined' && Array.isArray(S.limpar)) S.limpar.push(sair);
+  return { cmd, sair };
+}
+const ytAtivarTodos = (root = document) => [...root.querySelectorAll('iframe.yt-frame:not([data-yt-ok])')].map(f => ytAtivar(f));
+/* Modo foco: escurece o portal em volta do vídeo */
+function modoFoco(ligar) {
+  const on = ligar ?? !document.body.classList.contains('modo-foco');
+  document.body.classList.toggle('modo-foco', on);
+  $('.foco-fundo')?.remove(); $('.foco-sair')?.remove();
+  if (on) {
+    const f = document.createElement('div'); f.className = 'foco-fundo'; f.onclick = () => modoFoco(false);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'foco-sair'; b.innerHTML = `${ic('x', 16)} Sair do modo foco`; b.onclick = () => modoFoco(false);
+    document.body.append(f, b);
+    $('.yt-limpo')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  $$('[data-foco]').forEach(x => x.classList.toggle('on', on));
+  lsSet('agora-foco', on ? '1' : '');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('modo-foco')) modoFoco(false); });
 function embedURL(url) {
   url = String(url || '');
   const yt = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/);
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}`;
+  if (yt) return ytSrc(yt[1]);
   const vm = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
   if (vm) return `https://player.vimeo.com/video/${vm[1]}`;
   const gd = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{10,})/);
@@ -2944,6 +3049,7 @@ function midiaPlayer(url, formato, titulo = '', sub = '') {
   if (!emb) return `<div class="card empty"><p>Link de mídia inválido.</p></div>`;
   const allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
   if (formato === 'audio' && fonteMidia(url) === 'drive') return `<div class="player audio-box">${ART.thumb('audio')}<h3 style="color:#fff;margin-top:12px">${esc(titulo)}</h3><div style="color:#c6cbd8;margin-bottom:16px">${esc(sub)}</div><iframe src="${esc(emb)}" allow="${allow}" style="width:100%;max-width:620px;height:96px;border:0;border-radius:8px;background:#fff;margin:0 auto" title="${esc(titulo)}"></iframe></div>`;
+  if (fonteMidia(url) === 'youtube' && ytId(url)) return ytPlayerHTML(ytId(url), { titulo });
   return `<div class="player embed"><iframe src="${esc(emb)}" allow="${allow}" allowfullscreen title="${esc(titulo)}"></iframe></div>`;
 }
 const DICA_DRIVE = 'No Google Drive, abra o arquivo, clique em <b>Compartilhar</b> e mude para <b>Qualquer pessoa com o link</b>. No YouTube, o vídeo pode ser <b>Não listado</b>.';
@@ -2970,6 +3076,7 @@ async function viewMaterial(main, id) {
     ${m.descricao ? `<div class="card pad article" style="margin-top:22px"><h4>Sobre este material</h4><div class="body">${paras(m.descricao)}</div></div>` : ''}
   </div>`;
   registrar('view', m.id);
+  ytAtivarTodos(main);
   const lb = $('#leitor-box'); if (lb && src) await montarLeitor(lb, src, m);
 }
 
@@ -5410,14 +5517,15 @@ async function salaDeAula(main, c, p, alvo) {
   const pos = [posL, p.posicoes?.[a.id]].filter(x => x && typeof x.t === 'number').sort((x, y) => (y.at || 0) - (x.at || 0))[0];
   let inicio = pos && pos.t > 5 && (!pos.d || pos.t < pos.d - 10) && !p.concluidas?.[a.id] ? Math.floor(pos.t) : 0;
   const mmss = t => `${Math.floor(t / 3600) ? Math.floor(t / 3600) + ':' : ''}${String(Math.floor(t % 3600 / 60)).padStart(Math.floor(t / 3600) ? 2 : 1, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-  const srcYT = t => `https://www.youtube.com/embed/${ytId(a.url)}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1${t ? `&start=${t}` : ''}&origin=${encodeURIComponent(location.origin)}`;
+  const srcYT = t => ytSrc(ytId(a.url), { inicio: t });
   const linkAula = x => `#/curso/${encodeURIComponent(c.id)}?aula=${encodeURIComponent(x)}`;
   const proxPasso = temVideos && a.tipo === 'video' ? aulas.slice(i + 1).find(x => x.tipo === 'video') : prox;
   const antPasso = temVideos && a.tipo === 'video' ? aulas.slice(0, i).reverse().find(x => x.tipo === 'video') : ant;
   const pdfsPendentes = () => aulas.filter(x => x.tipo === 'pdf' && !p.concluidas?.[x.id]);
   const depois = proxPasso ? linkAula(proxPasso.id) : linkAula(temAvaliacao(c) ? 'avaliacao' : 'certificado');
-  box.innerHTML = `<div class="cur-aula-h"><span class="eyebrow">Aula ${i + 1} de ${aulas.length}${a.modulo ? ` · ${esc(a.modulo)}` : ''}</span><h3>${esc(a.titulo)}</h3></div>
-    ${a.tipo === 'pdf' ? '<div id="leitor-box"></div>' : ytId(a.url) ? `<div class="player embed"><iframe id="cur-yt" src="${srcYT(inicio)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(a.titulo)}"></iframe></div>` : '<div class="card empty"><p>Vídeo indisponível.</p></div>'}
+  box.innerHTML = `<div class="cur-aula-h"><div><span class="eyebrow">Aula ${i + 1} de ${aulas.length}${a.modulo ? ` · ${esc(a.modulo)}` : ''}</span><h3>${esc(a.titulo)}</h3></div>${a.tipo === 'video' && ytId(a.url) ? `<button type="button" class="btn ghost sm btn-foco" data-foco title="Escurece o resto da tela enquanto você assiste (Esc para sair)">${ic('play', 14)} Modo foco</button>` : ''}</div>
+    ${a.tipo === 'pdf' ? '<div id="leitor-box"></div>' : ytId(a.url) ? ytPlayerHTML(ytId(a.url), { titulo: a.titulo, inicio, domId: 'cur-yt' }) : '<div class="card empty"><p>Vídeo indisponível.</p></div>'}
+    ${a.tipo === 'video' && ytId(a.url) && !lsGet('agora-dica-anuncio') ? `<div class="dica-anuncio small"><span>${ic('play', 13)} Os vídeos vêm do YouTube, que pode exibir anúncios de acordo com cada canal. Para estudar sem interrupções, use um navegador com bloqueio de anúncios (como o Brave) ou a extensão uBlock Origin no Chrome, Edge ou Firefox.</span><button type="button" class="icon-btn" id="dica-anuncio-x" aria-label="Fechar a dica">${ic('x', 16)}</button></div>` : ''}
     <div class="cur-acoes">${antPasso ? `<a class="btn ghost" href="${linkAula(antPasso.id)}">${ic('back', 15)} Anterior</a>` : '<span></span>'}
       <button class="btn ${p.concluidas?.[a.id] ? 'ghost' : 'primary'}" id="cur-ok">${p.concluidas?.[a.id] ? `${ic('check', 16)} Aula concluída` : `${ic('check', 16)} Concluir aula${proxPasso ? ' e seguir' : ''}`}</button>
       <a class="btn ghost" href="${depois}">${proxPasso ? 'Próxima aula' : temAvaliacao(c) ? 'Avaliação final' : 'Certificado'} ${ic('arrow', 15)}</a></div>
@@ -5492,6 +5600,11 @@ async function salaDeAula(main, c, p, alvo) {
   // vídeo do YouTube: conclui a aula quando o vídeo termina
   const yt = $('#cur-yt');
   if (yt) {
+    ytAtivar(yt);
+    $$('[data-foco]', box).forEach(b => b.onclick = () => modoFoco());
+    if (lsGet('agora-foco')) modoFoco(true);
+    S.limpar.push(() => { if (document.body.classList.contains('modo-foco')) { document.body.classList.remove('modo-foco'); $('.foco-fundo')?.remove(); $('.foco-sair')?.remove(); } });
+    const dx = $('#dica-anuncio-x', box); if (dx) dx.onclick = () => { lsSet('agora-dica-anuncio', '1'); dx.closest('.dica-anuncio').remove(); };
     const ouvir = () => { try { yt.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'cur', channel: 'widget' }), '*'); yt.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'], id: 'cur', channel: 'widget' }), '*'); } catch {} };
     yt.addEventListener('load', () => { ouvir(); setTimeout(ouvir, 1200); });
     let cur = inicio, dur = pos?.d || 0, estadoYT = -1, ultLocal = 0, ultRemoto = 0;
@@ -5511,7 +5624,7 @@ async function salaDeAula(main, c, p, alvo) {
     S.limpar.push(() => { clearInterval(tPos); document.removeEventListener('visibilitychange', aoSair); salvarPos(true); });
     window.addEventListener('pagehide', () => salvarPos(false), { once: true });
     const msg = async ev => {
-      if (!/youtube\.com$/.test(new URL(ev.origin || 'http://x').hostname) || ev.source !== yt.contentWindow) return;
+      if (!ehOrigemYT(ev.origin) || ev.source !== yt.contentWindow) return;
       let d; try { d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch { return; }
       if (d?.event === 'infoDelivery' && d.info) {
         if (typeof d.info.currentTime === 'number') { cur = d.info.currentTime; tempoVideo.t = cur; }
@@ -5731,7 +5844,7 @@ async function admEditorCurso(box, c, users) {
     const { el, close } = modal(novo ? (tipo === 'video' ? 'Nova aula em vídeo' : 'Novo material em PDF') : 'Editar aula', `<form class="form" id="fa" novalidate>
       <label>Título da aula *<input name="titulo" maxlength="140" value="${esc(a.titulo || '')}"></label>
       <label>Módulo (opcional)<input name="modulo" list="dl-mod" maxlength="80" value="${esc(a.modulo || '')}" placeholder="Ex.: Módulo 1: Introdução"></label><datalist id="dl-mod">${modulos.map(m => `<option>${esc(m)}</option>`).join('')}</datalist>
-      ${tipo === 'video' ? `<label>Link do YouTube *<input name="url" value="${esc(a.url || '')}" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"><span class="hint">Vídeos públicos ou <b>não listados</b>. Também vale o link curto youtu.be.</span></label><div id="fa-prev" class="fa-prev"></div>`
+      ${tipo === 'video' ? `<label>Link do YouTube *<input name="url" value="${esc(a.url || '')}" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"><span class="hint">Vídeos públicos ou <b>não listados</b>. Também vale o link curto youtu.be. Para aulas <b>sem anúncios</b>, prefira vídeos do próprio portal (canal sem monetização) ou de canais institucionais, como tribunais e escolas judiciais, que em geral não exibem propaganda.</span></label><div id="fa-prev" class="fa-prev"></div>`
         : `<label class="drop" id="fa-drop">${ic('file', 26)}<span id="fa-dt">${a.fileRef ? 'PDF atual mantido. Clique para trocar o arquivo.' : 'Clique para escolher o PDF ou arraste aqui'}</span><input type="file" id="fa-file" accept="application/pdf" hidden></label><div class="progress hidden" id="fa-pg"><span></span></div>`}
       <label>Duração (minutos)<input name="duracao" type="number" min="0" max="999" value="${esc(a.duracao || '')}" placeholder="${tipo === 'video' ? 'Duração do vídeo' : 'Tempo estimado de leitura'}"></label>
       <label>Descrição (opcional)<textarea name="descricao" rows="3" maxlength="2000">${esc(a.descricao || '')}</textarea></label>
@@ -6198,6 +6311,7 @@ O QUE FAZER
        d) se não encontrar o episódio 1 da série, não use a série: escolha outro vídeo, de preferência avulso ou de uma série que comece no próprio tema;
        e) evite misturar séries que se sobreponham; se usar mais de uma, cada uma entra completa desde o seu episódio 1;
    - evite vídeos com a legislação desatualizada, cortes de lives sem contexto e conteúdo sensacionalista;
+   - SEM DISTRAÇÕES: entre vídeos equivalentes do professor escolhido, prefira os que não tenham anúncios nem propaganda falada (canais institucionais, de tribunais, de escolas judiciais ou de universidades costumam não ter); evite vídeos com patrocínio ou "publi" no meio da aula e vídeos que pedem para o aluno sair do portal (links, cupons, "clique no card");
    - use o link completo no formato https://www.youtube.com/watch?v=XXXXXXXXXXX;
    - CONFIRME que cada link abre o vídeo indicado. NUNCA invente links. Se não encontrar um vídeo adequado para uma aula, deixe "url" vazio e explique em "observacao".
 4. Informe a duração real de cada vídeo, em minutos, o nome do professor e o nome do canal, conferido na página do vídeo. Se não conseguir confirmar a duração, estime e escreva "duração estimada" em "observacao".
@@ -7583,12 +7697,13 @@ async function viewPodcast(main, param, q) {
 }
 function abrirEpisodio(t, e, coms, aoMudar) {
   const id = ytId(e.url);
-  const { el, close } = modal(e.titulo, `<div class="player embed"><iframe src="https://www.youtube.com/embed/${id}?rel=0&modestbranding=1&playsinline=1&autoplay=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(e.titulo)}"></iframe></div>
+  const { el, close } = modal(e.titulo, `${ytPlayerHTML(id, { titulo: e.titulo, autoplay: true })}
     <div class="col-por" style="margin:14px 0 6px">${avatarCol(e.autor, 36)}<span><b>${esc(e.autor.nome)} <i class="selo-est ${e.autor.tipo === 'aluno' ? '' : 'prof'}">${papelAutor(e.autor)}</i></b>${esc([e.autor.titulacao, e.autor.instituicao].filter(Boolean).join(' · '))}</span></div>
     <p class="small muted" style="margin:0 0 6px">Tema: <b>${esc(t.titulo)}</b></p>${e.resumo ? `<div class="pod-desc">${paras(e.resumo)}</div>` : ''}
     <div class="pod-coms"><h4>${ic('quote', 16)} Comentários</h4><div id="pc-lista"></div>
       ${S.user ? `<form class="form pod-form" id="pc-f" novalidate><textarea name="texto" rows="3" maxlength="1000" placeholder="Escreva o seu comentário sobre o episódio. Seja respeitoso: comentários ofensivos são removidos."></textarea><div class="actions" style="justify-content:space-between;margin:0"><span class="small muted" id="pc-n">0/1000</span><button class="btn primary sm">${ic('check', 14)} Comentar</button></div></form>`
         : `<div class="demo-hint"><a href="#/entrar">Entre</a> ou <a href="#/cadastro">crie sua conta</a> para comentar.</div>`}</div>`, { wide: true });
+  ytAtivarTodos(el);
   if (!S.user) { guardarVolta(`#/podcast/${encodeURIComponent(t.id)}?ep=${encodeURIComponent(e.id)}`); $$('a', el).forEach(a => a.addEventListener('click', close)); }
   const desenhar = () => {
     const l = coms.filter(c => c.epId === e.id).sort((a, b) => (a.em || 0) - (b.em || 0));
