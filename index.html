@@ -6127,6 +6127,68 @@ function blocosApostila(md) {
   fecha();
   return out;
 }
+/* Recursos didáticos das apostilas (só nas apostilas dos cursos; contratos e propostas usam blocosApostila):
+   :::tipo Título … :::   caixas (conceito, atencao, dica, exemplo, resumo, juris, objetivos, lei, gabarito)
+   :::mapa Tema central   mapa mental ("- ramo" e, com 2 espaços, "  - detalhe")
+   :::fluxo / :::linha    fluxograma de etapas e linha do tempo ("- Etapa: explicação")
+   | a | b |              tabela (quadro comparativo); "  - item" vira subitem de lista */
+const semAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
+const TIPO_CAIXA = { conceito: 'conceito', definicao: 'conceito', atencao: 'atencao', cuidado: 'atencao', pegadinha: 'atencao', erro: 'atencao', errocomum: 'atencao', importante: 'atencao',
+  dica: 'dica', macete: 'dica', memorize: 'dica', mnemonico: 'dica', exemplo: 'exemplo', caso: 'exemplo', casopratico: 'exemplo', resumo: 'resumo', esquema: 'resumo', sintese: 'resumo',
+  juris: 'juris', jurisprudencia: 'juris', sumula: 'juris', objetivos: 'objetivos', objetivo: 'objetivos', lei: 'lei', letradalei: 'lei', gabarito: 'gabarito', respostas: 'gabarito',
+  mapa: 'mapa', mapamental: 'mapa', fluxo: 'fluxo', fluxograma: 'fluxo', etapas: 'fluxo', passoapasso: 'fluxo', procedimento: 'fluxo', linha: 'linha', linhadotempo: 'linha', cronologia: 'linha', timeline: 'linha' };
+const tiraMarca = l => l.trim().replace(/^([-*•+]|\d{1,2}[.)])\s+/, '').replace(/`/g, '');
+function blocoEspecial(tipo0, tit, corpo) {
+  const tipo = TIPO_CAIXA[semAcento(tipo0)] || 'resumo';
+  const uteis = corpo.filter(l => l.trim());
+  if (tipo === 'mapa') {
+    const ramos = []; let centro = tit;
+    for (const l of uteis) {
+      const ind = (l.match(/^\s*/)[0].replace(/\t/g, '  ')).length, marcado = /^\s*([-*•+]|\d{1,2}[.)])\s+/.test(l), t = tiraMarca(l);
+      if (!t) continue;
+      if (!marcado && !ramos.length && !centro) { centro = t; continue; }
+      if (ind >= 2 && ramos.length) ramos[ramos.length - 1].folhas.push(t); else ramos.push({ t, folhas: [] });
+    }
+    ramos.forEach(r => { const m = !r.folhas.length && r.t.match(/^([^:]{2,60}):\s+(.+)$/); if (m) { r.t = m[1]; r.folhas = m[2].split(/\s*;\s*/).filter(Boolean); } });
+    return { k: 'mapa', t: centro || 'Mapa mental', ramos };
+  }
+  if (tipo === 'fluxo' || tipo === 'linha') return { k: 'fluxo', estilo: tipo, t: tit, passos: uteis.map(tiraMarca).filter(Boolean) };
+  return { k: 'caixa', tipo, t: tit, blocos: blocosDidaticos(corpo.join('\n'), true) };
+}
+function tabelaMD(rows) {
+  const cel = r => r.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim().replace(/`/g, ''));
+  const ls = rows.filter(r => !/^\|[\s:|-]+\|$/.test(r)).map(cel); if (ls.length < 2) return null;
+  const nc = Math.min(6, ls[0].length); const fix = r => Array.from({ length: nc }, (_, i) => r[i] || '');
+  return { k: 'tabela', cab: fix(ls[0]), linhas: ls.slice(1).map(fix) };
+}
+function blocosDidaticos(md, interno = false) {
+  const linhas = String(md || '').replace(/\r\n?/g, '\n').replace(/\\n/g, '\n').split('\n'), out = []; let buf = [];
+  const solta = () => {
+    if (!buf.length) return;
+    // subitens ("  - item") viram nível 2; blocosApostila apara os espaços, então marcamos antes
+    const txt = buf.map(l => /^\s{2,}[-*•+]\s+/.test(l) ? '- \u0001' + l.trim().replace(/^[-*•+]\s+/, '') : l).join('\n');
+    blocosApostila(txt).forEach(b => out.push(b.k === 'li' && b.t.startsWith('\u0001') ? { k: 'li2', t: b.t.slice(1) } : b)); buf = [];
+  };
+  for (let i = 0; i < linhas.length; i++) {
+    const l = linhas[i].trim(); let m;
+    if (!interno && (m = l.match(/^:::\s*([A-Za-zÀ-ÿ_-]+)\s*(.*)$/))) {
+      solta(); const corpo = []; i++;
+      while (i < linhas.length && !/^:::\s*$/.test(linhas[i].trim())) {
+        if (/^:::\s*\S/.test(linhas[i].trim()) || /^#{1,2}\s/.test(linhas[i].trim())) { i--; break; }   // caixa sem ":::" de fechamento: termina antes da próxima caixa ou seção
+        corpo.push(linhas[i]); i++;
+      }
+      out.push(blocoEspecial(m[1], m[2].trim().replace(/\*\*/g, ''), corpo)); continue;
+    }
+    if (/^:::\s*$/.test(l)) continue;
+    if (/^\|.*\|$/.test(l)) { solta(); const rows = []; while (i < linhas.length && /^\|.*\|$/.test(linhas[i].trim())) rows.push(linhas[i++].trim()); i--; const t = tabelaMD(rows); if (t) out.push(t); continue; }
+    buf.push(linhas[i]);
+  }
+  solta(); return out;
+}
+const CAIXAS = { conceito: ['CONCEITO', '0.075 0.125 0.227', '0.925 0.937 0.965'], atencao: ['ATENÇÃO', '0.557 0.106 0.180', '0.988 0.929 0.933'], dica: ['DICA PARA MEMORIZAR', '0.13 0.42 0.30', '0.918 0.965 0.937'],
+  exemplo: ['EXEMPLO PRÁTICO', '0.16 0.35 0.62', '0.922 0.945 0.984'], resumo: ['RESUMO ESQUEMÁTICO', '0.55 0.40 0.12', '0.988 0.961 0.894'], juris: ['JURISPRUDÊNCIA', '0.42 0.24 0.55', '0.957 0.933 0.976'],
+  objetivos: ['OBJETIVOS DE APRENDIZAGEM', '0.075 0.125 0.227', '0.973 0.961 0.933'], lei: ['LETRA DA LEI', '0.30 0.32 0.36', '0.953 0.953 0.957'], gabarito: ['RESPOSTAS COMENTADAS', '0.13 0.42 0.30', '0.945 0.973 0.953'] };
+const PALETA_MAPA = [['0.075 0.125 0.227', '0.925 0.937 0.965'], ['0.557 0.106 0.180', '0.988 0.929 0.933'], ['0.13 0.42 0.30', '0.918 0.965 0.937'], ['0.55 0.40 0.12', '0.988 0.961 0.894'], ['0.16 0.35 0.62', '0.922 0.945 0.984'], ['0.42 0.24 0.55', '0.957 0.933 0.976']];
 const COR = { toga: '0.075 0.125 0.227', ouro: '0.690 0.553 0.290', rubi: '0.557 0.106 0.180', texto: '0.13 0.14 0.17', cinza: '0.42 0.45 0.50', claro: '0.973 0.961 0.933' };
 function gerarApostilaPDF({ titulo, modulo = '', curso = '', conteudo = '', portal = S.config.nomePortal || 'Ágora Jurídica' }) {
   const W = 595.28, H = 841.89, ML = 62, MR = 62, MT = 70, MB = 72, LARG = W - ML - MR;
@@ -6138,7 +6200,8 @@ function gerarApostilaPDF({ titulo, modulo = '', curso = '', conteudo = '', port
     const p = textoPDF(portal).toUpperCase(); ops.push(`${COR.ouro} rg BT /F2 7.5 Tf ${W - MR - larguraTxt(p, true, 7.5)} ${H - 40} Td ${strPDF(p)} Tj ET`);
     ops.push(`${COR.ouro} RG 0.6 w ${ML} ${H - 48} m ${W - MR} ${H - 48} l S`);
   };
-  const garantir = alt => { if (y - alt < MB) { novaPagina(); cabecalhoInterno(); } };
+  let aoQuebrar = null;   // caixas coloridas fecham o fundo na página que acaba e reabrem na seguinte
+  const garantir = alt => { if (y - alt < MB) { aoQuebrar?.('fim'); novaPagina(); cabecalhoInterno(); aoQuebrar?.('inicio'); } };
   // quebra em linhas: [{ palavras, larg }]
   const quebrar = (palavras, tam, largMax) => {
     const esp = larguraCar(' ', false) * tam / 1000, linhas = []; let at = [], la = 0;
@@ -6157,9 +6220,9 @@ function gerarApostilaPDF({ titulo, modulo = '', curso = '', conteudo = '', port
     if (linhas.length) linhas[linhas.length - 1].ultima = true;
     return linhas;
   };
-  const escreverLinha = (ln, x, tam, cor, largMax, justificar) => {
+  const escreverLinha = (ln, x, tam, cor, largMax, justificar, yy = y) => {
     const espacos = ln.p.length - 1, tw = justificar && !ln.ultima && espacos > 0 ? Math.min(6, (largMax - ln.l) / espacos) : 0;
-    let s = `${cor} rg BT ${tw ? tw.toFixed(3) + ' Tw ' : ''}${x.toFixed(2)} ${y.toFixed(2)} Td`, fonte = '';
+    let s = `${cor} rg BT ${tw ? tw.toFixed(3) + ' Tw ' : ''}${x.toFixed(2)} ${yy.toFixed(2)} Td`, fonte = '';
     ln.p.forEach((w, k) => w.forEach((seg, j) => {
       const f = F(seg.b, seg.i); if (f !== fonte) { s += ` ${f} ${tam} Tf`; fonte = f; }
       s += ` ${strPDF(seg.t + (j === w.length - 1 && k < ln.p.length - 1 ? ' ' : ''))} Tj`;
@@ -6192,21 +6255,126 @@ function gerarApostilaPDF({ titulo, modulo = '', curso = '', conteudo = '', port
   if (curso) paragrafo(`Curso: ${curso}`, { tam: 10, cor: COR.cinza, depois: 6, justificar: false });
   ops.push(`${COR.ouro} RG 1 w ${ML} ${y} m ${ML + 70} ${y} l S`); y -= 22;
   /* ---- conteúdo ---- */
-  const blocos = blocosApostila(conteudo);
+  const blocos = blocosDidaticos(conteudo);
   if (blocos[0]?.k === 'h1' && textoPDF(blocos[0].t).toLowerCase() === textoPDF(titulo).toLowerCase()) blocos.shift();
-  let n = 0;
+  const f2 = v => v.toFixed(2);
+  const rret = (x, yb, w, h, r) => { r = Math.min(r, w / 2, h / 2); const k = 0.5523 * r, X = x + w, Y = yb + h;
+    return `${f2(x + r)} ${f2(yb)} m ${f2(X - r)} ${f2(yb)} l ${f2(X - r + k)} ${f2(yb)} ${f2(X)} ${f2(yb + r - k)} ${f2(X)} ${f2(yb + r)} c ${f2(X)} ${f2(Y - r)} l ${f2(X)} ${f2(Y - r + k)} ${f2(X - r + k)} ${f2(Y)} ${f2(X - r)} ${f2(Y)} c ${f2(x + r)} ${f2(Y)} l ${f2(x + r - k)} ${f2(Y)} ${f2(x)} ${f2(Y - r + k)} ${f2(x)} ${f2(Y - r)} c ${f2(x)} ${f2(yb + r)} l ${f2(x)} ${f2(yb + r - k)} ${f2(x + r - k)} ${f2(yb)} ${f2(x + r)} ${f2(yb)} c h`; };
+  const circ = (cx, cy, r) => { const k = 0.5523 * r; return `${f2(cx + r)} ${f2(cy)} m ${f2(cx + r)} ${f2(cy + k)} ${f2(cx + k)} ${f2(cy + r)} ${f2(cx)} ${f2(cy + r)} c ${f2(cx - k)} ${f2(cy + r)} ${f2(cx - r)} ${f2(cy + k)} ${f2(cx - r)} ${f2(cy)} c ${f2(cx - r)} ${f2(cy - k)} ${f2(cx - k)} ${f2(cy - r)} ${f2(cx)} ${f2(cy - r)} c ${f2(cx + k)} ${f2(cy - r)} ${f2(cx + r)} ${f2(cy - k)} ${f2(cx + r)} ${f2(cy)} c h`; };
+  const rotulo = (txt, cor, x = ML) => { const t = textoPDF(txt).toUpperCase(); ops.push(`${cor} rg BT /F2 7.6 Tf 1 Tc ${f2(x)} ${f2(y - 8)} Td ${strPDF(t)} Tj 0 Tc ET`); y -= 14; };
+  const linhasDe = (txt, tam, larg, forte = false) => quebrar(palavrasRicas(forte ? `**${String(txt).replace(/\*\*/g, '')}**` : txt), tam, larg);
+  const escreverBloco = (ls, x, yTopo, tam, cor, larg, lh, centro = false) => { let yy = yTopo - tam; for (const ln of ls) { escreverLinha(ln, centro ? x + (larg - ln.l) / 2 : x, tam, cor, larg, false, yy); yy -= lh; } };
+  const tituloDe = (bl, cor) => { if (bl.t) paragrafo(bl.t, { tam: 11, cor, entre: 1.3, depois: 4, justificar: false, forte: true }); };
+  // blocos de texto comuns (também usados dentro das caixas, com recuo)
+  const simples = (bl, o = {}) => {
+    const x0 = o.x ?? ML, lg = o.larg ?? LARG, tm = o.tam ?? 10.5;
+    if (bl.k === 'h1' || bl.k === 'h2') {
+      if (o.x != null) { paragrafo(bl.t, { x: x0, larg: lg, tam: tm + 0.5, cor: COR.toga, entre: 1.3, depois: 3, justificar: false, forte: true }); return; }
+      garantir(60); y -= 8; paragrafo(bl.t, { tam: bl.k === 'h1' ? 15 : 13, cor: COR.toga, entre: 1.25, depois: 3, justificar: false, forte: true }); ops.push(`${COR.ouro} RG 0.6 w ${ML} ${y + 1} m ${ML + 34} ${y + 1} l S`); y -= 8;
+    }
+    else if (bl.k === 'h3') { garantir(44); y -= o.x != null ? 1 : 4; paragrafo(bl.t, { x: x0, larg: lg, tam: o.x != null ? tm : 11, cor: COR.rubi, entre: 1.3, depois: 3, justificar: false, forte: true }); }
+    else if (bl.k === 'li') paragrafo(bl.t, { x: x0 + 16, larg: lg - 16, tam: tm, marca: { t: '•', l: 12 }, depois: 3.5, justificar: o.x == null });
+    else if (bl.k === 'li2') paragrafo(bl.t, { x: x0 + 32, larg: lg - 32, tam: tm - 0.5, marca: { t: '–', l: 11 }, depois: 3, justificar: o.x == null });
+    else if (bl.k === 'ol') paragrafo(bl.t, { x: x0 + 18, larg: lg - 18, tam: tm, marca: { t: bl.n + '.', l: 17 }, depois: 3.5, justificar: o.x == null });
+    else if (bl.k === 'q') { y -= 2; paragrafo(`*${bl.t.replace(/(^|[^*])\*(?!\*)/g, '$1')}*`, { x: x0 + 16, larg: lg - 24, tam: Math.min(10, tm), cor: '0.24 0.26 0.31', barra: true, depois: 9 }); }
+    else if (bl.k === 'hr') { garantir(20); y -= 6; ops.push(`0.82 0.80 0.75 RG 0.5 w ${x0} ${y} m ${x0 + lg} ${y} l S`); y -= 12; }
+    else if (bl.k === 'tabela') tabela(bl);
+    else if (bl.t) paragrafo(bl.t, { x: x0, larg: lg, tam: tm, justificar: o.x == null, depois: o.x != null ? 5 : 7 });
+  };
+  /* caixa colorida (conceito, atenção, dica…): fundo claro, faixa lateral e rótulo; atravessa páginas */
+  const caixa = bl => {
+    const [rot, cor, fundo] = CAIXAS[bl.tipo] || CAIXAS.resumo;
+    garantir(70); y -= 6;
+    let seg = { ops, idx: ops.length, topo: y };
+    const fecha = base => { const h = seg.topo - base; if (h > 2) seg.ops.splice(seg.idx, 0, `${fundo} rg ${rret(ML, base, LARG, h, 5)} f`, `${cor} rg ${f2(ML)} ${f2(base + 3)} 3.2 ${f2(h - 6)} re f`); };
+    aoQuebrar = ev => { if (ev === 'fim') fecha(Math.max(MB - 8, y - 6)); else { seg = { ops, idx: ops.length, topo: y + 6 }; y -= 4; } };
+    y -= 10; rotulo(rot, cor, ML + 16);
+    if (bl.t) paragrafo(bl.t, { x: ML + 16, larg: LARG - 32, tam: 11, cor: COR.toga, entre: 1.25, depois: 4, justificar: false, forte: true });
+    for (const b of bl.blocos) simples(b, { x: ML + 16, larg: LARG - 32, tam: 10 });
+    y -= 4; fecha(y); aoQuebrar = null; y -= 12;
+  };
+  /* mapa mental: tema no centro, ramos em duas colunas ligados por curvas */
+  const mapa = bl => {
+    const ramos = bl.ramos.slice(0, 8);
+    if (ramos.length < 2) return caixa({ tipo: 'resumo', t: bl.t, blocos: ramos.flatMap(r => [{ k: 'li', t: `**${r.t}**` }, ...r.folhas.map(t => ({ k: 'li2', t }))]) });
+    const gap = 16, colW = 160, cw = LARG - 2 * colW - 2 * gap, pad = 7, tH = 9.2, tF = 8.3, lhH = 11.2, lhF = 10.4;
+    const caixas = ramos.map((r, i) => {
+      const cab = linhasDe(r.t, tH, colW - 2 * pad, true), fs = r.folhas.slice(0, 6).map(f => linhasDe(f, tF, colW - 2 * pad - 9));
+      const h = pad + cab.length * lhH + (fs.length ? 5 : 0) + fs.reduce((t, ls) => t + ls.length * lhF + 1.5, 0) + pad;
+      return { r, cab, fs, h, cor: PALETA_MAPA[i % PALETA_MAPA.length] };
+    });
+    // divide os ramos entre a direita (primeiros) e a esquerda, equilibrando as alturas
+    const soma = a => a.reduce((t, c) => t + c.h, 0) + Math.max(0, a.length - 1) * 10;
+    let k = 1, melhor = Infinity; for (let j = 1; j < caixas.length; j++) { const m = Math.max(soma(caixas.slice(0, j)), soma(caixas.slice(j))); if (m < melhor) { melhor = m; k = j; } }
+    const dir = caixas.slice(0, k), esq = caixas.slice(k);
+    const cLs = linhasDe(bl.t, 11, cw - 16, true), cH = cLs.length * 13.5 + 18, Hd = Math.max(soma(dir), soma(esq), cH);
+    if (Hd + 40 > H - MT - MB - 20) return caixa({ tipo: 'resumo', t: bl.t, blocos: ramos.flatMap(r => [{ k: 'li', t: `**${r.t}**` }, ...r.folhas.map(t => ({ k: 'li2', t }))]) });
+    garantir(Hd + 40); y -= 6; rotulo('Mapa mental', COR.ouro);
+    const topo = y - 4, cy = topo - Hd / 2, cx = ML + colW + gap;
+    const posiciona = (col, x) => { let yy = topo - (Hd - soma(col)) / 2; col.forEach(c => { c.x = x; c.yt = yy; yy -= c.h + 10; }); };
+    posiciona(dir, W - MR - colW); posiciona(esq, ML);
+    const liga = (c, lado) => { const x1 = lado > 0 ? cx + cw : cx, x2 = lado > 0 ? c.x : c.x + colW, y2 = c.yt - c.h / 2, mx = (x1 + x2) / 2;
+      ops.push(`${c.cor[0]} RG 1.3 w ${f2(x1)} ${f2(cy)} m ${f2(mx)} ${f2(cy)} ${f2(mx)} ${f2(y2)} ${f2(x2)} ${f2(y2)} c S`); };
+    dir.forEach(c => liga(c, 1)); esq.forEach(c => liga(c, -1));
+    ops.push(`${COR.toga} rg ${rret(cx, cy - cH / 2, cw, cH, 9)} f`, `${COR.ouro} RG 1.2 w ${rret(cx + 3, cy - cH / 2 + 3, cw - 6, cH - 6, 7)} S`);
+    escreverBloco(cLs, cx + 8, cy + cH / 2 - 9, 11, '1 1 1', cw - 16, 13.5, true);
+    for (const c of [...dir, ...esq]) {
+      ops.push(`${c.cor[1]} rg ${c.cor[0]} RG 0.9 w ${rret(c.x, c.yt - c.h, colW, c.h, 6)} B`);
+      escreverBloco(c.cab, c.x + pad, c.yt - pad + 1, tH, c.cor[0], colW - 2 * pad, lhH);
+      let yy = c.yt - pad - c.cab.length * lhH - 5;
+      if (c.fs.length) ops.push(`${c.cor[0]} RG 0.5 w ${f2(c.x + pad)} ${f2(yy + 3)} m ${f2(c.x + colW - pad)} ${f2(yy + 3)} l S`);
+      for (const ls of c.fs) { ops.push(`${c.cor[0]} rg ${circ(c.x + pad + 2.5, yy - tF + 2.8, 1.6)} f`); escreverBloco(ls, c.x + pad + 9, yy, tF, COR.texto, colW - 2 * pad - 9, lhF); yy -= ls.length * lhF + 1.5; }
+    }
+    y = topo - Hd - 18;
+  };
+  /* fluxograma (etapas com setas) e linha do tempo */
+  const fluxo = bl => {
+    const tl = bl.estilo === 'linha', cor = tl ? COR.rubi : COR.toga;
+    garantir(90); y -= 6; rotulo(tl ? 'Linha do tempo' : 'Passo a passo', COR.ouro); tituloDe(bl, COR.toga);
+    const xb = ML + 30, lb = LARG - 30, pad = 7; let ant = null;
+    bl.passos.forEach((p, i) => {
+      const m = p.match(/^(.{1,90}?)\s*(?::|\s[–—-])\s+(.+)$/), cab = linhasDe(m ? m[1] : p, 10, lb - 2 * pad, true), ds = m ? linhasDe(m[2], 9.6, lb - 2 * pad) : [];
+      const h = pad + cab.length * 12.5 + (ds.length ? 2 + ds.length * 12.6 : 0) + pad - 2;
+      const pg = paginas.length; garantir(h + 14); if (paginas.length !== pg) ant = null;
+      const yt = y, cyc = yt - 12;
+      if (ant != null) { ops.push(`${cor} RG 1.2 w ${f2(ML + 11)} ${f2(ant - 10)} m ${f2(ML + 11)} ${f2(cyc + 13)} l S`); if (!tl) ops.push(`${cor} rg ${f2(ML + 7.5)} ${f2(cyc + 15)} m ${f2(ML + 14.5)} ${f2(cyc + 15)} l ${f2(ML + 11)} ${f2(cyc + 10.5)} l h f`); }
+      ops.push(`${cor} rg ${circ(ML + 11, cyc, 10)} f`);
+      const nn = tl ? '•' : String(i + 1); ops.push(`1 1 1 rg BT /F2 9 Tf ${f2(ML + 11 - larguraTxt(nn, true, 9) / 2)} ${f2(cyc - 3.2)} Td ${strPDF(nn)} Tj ET`);
+      ops.push(`${tl ? '0.988 0.929 0.933' : '0.925 0.937 0.965'} rg ${rret(xb, yt - h, lb, h, 5)} f`);
+      escreverBloco(cab, xb + pad, yt - pad + 1, 10, cor, lb - 2 * pad, 12.5);
+      if (ds.length) escreverBloco(ds, xb + pad, yt - pad - cab.length * 12.5 - 1, 9.6, COR.texto, lb - 2 * pad, 12.6);
+      ant = cyc; y = yt - h - 10;
+    });
+    y -= 8;
+  };
+  /* tabela (quadro comparativo): cabeçalho escuro, linhas zebradas, repete o cabeçalho ao virar a página */
+  const tabela = bl => {
+    const nc = bl.cab.length, tam = 8.8, pad = 5, lh = tam * 1.38;
+    const nat = j => Math.max(...[bl.cab, ...bl.linhas].map(r => larguraTxt(textoPDF(r[j] || '').replace(/\*/g, ''), j === 0, tam))) + 2 * pad;
+    let ws = Array.from({ length: nc }, (_, j) => Math.min(Math.max(nat(j), 58), 240)); const tot = ws.reduce((a, b) => a + b, 0); ws = ws.map(w => w * LARG / tot);
+    const prep = (r, cab) => r.map((c, j) => linhasDe(c || '—', tam, ws[j] - 2 * pad, cab || j === 0));
+    const alt = cs => Math.max(...cs.map(l => l.length)) * lh + 2 * pad - 2;
+    const linha = (cs, cab, zebra) => {
+      const h = alt(cs); let x = ML;
+      if (cab) ops.push(`${COR.toga} rg ${f2(ML)} ${f2(y - h)} ${f2(LARG)} ${f2(h)} re f`); else if (zebra) ops.push(`0.973 0.961 0.933 rg ${f2(ML)} ${f2(y - h)} ${f2(LARG)} ${f2(h)} re f`);
+      cs.forEach((ls, j) => { escreverBloco(ls, x + pad, y - pad + 1, tam, cab ? '1 1 1' : j === 0 ? COR.toga : COR.texto, ws[j] - 2 * pad, lh); if (j) ops.push(`0.80 0.78 0.73 RG 0.4 w ${f2(x)} ${f2(y)} m ${f2(x)} ${f2(y - h)} l S`); x += ws[j]; });
+      ops.push(`0.80 0.78 0.73 RG 0.4 w ${f2(ML)} ${f2(y - h)} m ${f2(ML + LARG)} ${f2(y - h)} l S`); y -= h;
+    };
+    const cab = prep(bl.cab, true), corpo = bl.linhas.map(r => prep(r, false));
+    garantir(alt(cab) + (corpo[0] ? alt(corpo[0]) : 0) + 10); y -= 4;
+    let topo = y; linha(cab, true);
+    const borda = () => ops.push(`0.80 0.78 0.73 RG 0.6 w ${f2(ML)} ${f2(y)} ${f2(LARG)} ${f2(topo - y)} re S`);
+    corpo.forEach((cs, i) => { if (y - alt(cs) < MB) { borda(); novaPagina(); cabecalhoInterno(); topo = y; linha(cab, true); } linha(cs, false, i % 2 === 1); });
+    borda(); y -= 14;
+  };
   for (const bl of blocos) {
-    if (bl.k === 'h1' || bl.k === 'h2') { garantir(60); y -= 8; paragrafo(bl.t, { tam: bl.k === 'h1' ? 15 : 13, cor: COR.toga, entre: 1.25, depois: 3, justificar: false, forte: true }); ops.push(`${COR.ouro} RG 0.6 w ${ML} ${y + 1} m ${ML + 34} ${y + 1} l S`); y -= 8; }
-    else if (bl.k === 'h3') { garantir(44); y -= 4; paragrafo(bl.t, { tam: 11, cor: COR.rubi, entre: 1.3, depois: 3, justificar: false, forte: true }); }
-    else if (bl.k === 'li') paragrafo(bl.t, { x: ML + 16, larg: LARG - 16, marca: { t: '•', l: 12 }, depois: 3.5 });
-    else if (bl.k === 'ol') paragrafo(bl.t, { x: ML + 18, larg: LARG - 18, marca: { t: bl.n + '.', l: 17 }, depois: 3.5 });
-    else if (bl.k === 'q') { y -= 2; paragrafo(`*${bl.t.replace(/(^|[^*])\*(?!\*)/g, '$1')}*`, { x: ML + 16, larg: LARG - 24, tam: 10, cor: '0.24 0.26 0.31', barra: true, depois: 9 }); }
-    else if (bl.k === 'hr') { garantir(20); y -= 6; ops.push(`0.82 0.80 0.75 RG 0.5 w ${ML} ${y} m ${W - MR} ${y} l S`); y -= 12; }
-    else paragrafo(bl.t);
-    n++;
+    if (bl.k === 'caixa') caixa(bl);
+    else if (bl.k === 'mapa') mapa(bl);
+    else if (bl.k === 'fluxo') fluxo(bl);
+    else simples(bl);
   }
   /* ---- nota final ---- */
-  garantir(50); y -= 10; ops.push(`0.82 0.80 0.75 RG 0.5 w ${ML} ${y} m ${W - MR} ${y} l S`); y -= 6;
+  garantir(34); y -= 10; ops.push(`0.82 0.80 0.75 RG 0.5 w ${ML} ${y} m ${W - MR} ${y} l S`); y -= 6;
   paragrafo(`Material de apoio${curso ? ` do curso ${curso}` : ''}, publicado pelo portal ${portal}. A legislação muda: confira sempre a redação atual das leis nas fontes oficiais (planalto.gov.br).`, { tam: 8, cor: COR.cinza, justificar: false, depois: 0 });
   /* ---- rodapés ---- */
   paginas.forEach((pg, i) => {
@@ -6354,7 +6522,7 @@ function gerarCapaModal(c, onSalva) {
   };
 }
 
-const APOSTILA_TAM = { curta: ['2 a 3 páginas', '900 a 1.300 palavras'], media: ['4 a 6 páginas', '1.800 a 2.600 palavras'], completa: ['8 a 10 páginas', '3.500 a 4.500 palavras'] };
+const APOSTILA_TAM = { curta: ['3 a 5 páginas', '900 a 1.300 palavras'], media: ['6 a 9 páginas', '1.800 a 2.600 palavras'], completa: ['11 a 15 páginas', '3.500 a 4.500 palavras'] };
 function promptCurso({ tema, publico, aulas, questoes, carga, extra, material = 'modulo', tamanho = 'media', duracao = 30 }) {
   const ap = material !== 'nenhum', tm = APOSTILA_TAM[tamanho] || APOSTILA_TAM.media;
   const dm = Math.max(5, Number(duracao) || 30), dMin = Math.max(5, Math.round(dm * 0.7 / 5) * 5), dMax = Math.round(dm * 1.3 / 5) * 5;
@@ -6402,15 +6570,42 @@ O QUE FAZER
    - CONFIRME que cada link abre o vídeo indicado. NUNCA invente links. Se não encontrar um vídeo adequado para uma aula, deixe "url" vazio e explique em "observacao".
 4. Informe a duração real de cada vídeo, em minutos, o nome do professor e o nome do canal, conferido na página do vídeo. Se não conseguir confirmar a duração, estime e escreva "duração estimada" em "observacao".
 5. Escreva uma descrição curta de cada aula: o que o aluno vai aprender e o que observar no vídeo. Se o vídeo fizer parte de uma série, comece a descrição pela posição dele na série de origem (ex.: "Aula 2 da série da Trilhante." ou "Parte I da série de exceções da Kultivi.").
-${ap ? `6. Escreva ${material === 'unico' ? 'a apostila do curso' : 'uma apostila para cada módulo'}. O portal transforma o texto em PDF sozinho, com a identidade visual do portal; você só escreve o texto. Regras:
-   - texto ORIGINAL, escrito por você, em português do Brasil, linguagem clara e didática para ${publico || 'estudantes de graduação em Direito'}; não copie trechos de livros, artigos ou sites;
-   - acompanhe a sequência dos vídeos do módulo e aprofunde o que eles explicam, com a mesma abordagem e a mesma terminologia do professor dos vídeos, inclusive os episódios introdutórios de uma série incluídos por causa da regra de séries;
-   - quando o curso tratar de institutos parecidos (ex.: suspeição x incompetência, suspeição x impedimento), feche a apostila do último módulo com um "Quadro comparativo" em tópicos (garantia protegida, alvo, forma, quem julga, efeitos, recurso);
-   - estrutura sugerida: introdução; conceitos e fundamentos; base legal (cite a lei com número e ano e o artigo, por exemplo "art. 302 do Código de Processo Penal (Decreto-Lei 3.689/1941)", e transcreva só os trechos essenciais, como citação); posições da doutrina e da jurisprudência; um caso prático comentado; um quadro de "Pontos-chave" em tópicos; e "Para revisar", com 3 a 5 perguntas;
-   - use SOMENTE a legislação em vigor e, se houve mudança recente, diga qual foi a lei que alterou;
-   - NUNCA invente súmulas, julgados, números de processos, artigos ou autores. Cite súmula ou tese somente quando tiver certeza do número e do conteúdo; na dúvida, explique o entendimento sem citar número;
-   - formate o texto com estas marcações simples (o portal as converte no PDF): "## " no início da linha para títulos de seção, "### " para subtítulos, "- " para itens de lista, "1. " para listas numeradas, "> " para citações de artigos de lei, **negrito** para termos importantes e uma linha em branco entre parágrafos. Não use tabelas, imagens nem links;
-   - no JSON, o texto fica no campo "conteudo", numa única string, com as quebras de linha escritas como \\n.
+${ap ? `6. Escreva ${material === 'unico' ? 'a apostila do curso' : 'uma apostila para cada módulo'}. O portal transforma o texto em PDF sozinho, com a identidade visual do portal, e DESENHA os recursos visuais (mapa mental, fluxograma, linha do tempo, quadros e caixas de destaque) a partir das marcações abaixo; você só escreve o texto. O objetivo é uma apostila DIDÁTICA E ESQUEMATIZADA, que o aluno entenda na primeira leitura e use depois para revisar em poucos minutos.
+
+   CONTEÚDO
+   - texto ORIGINAL, escrito por você, em português do Brasil, para ${publico || 'estudantes de graduação em Direito'}; não copie trechos de livros, artigos ou sites;
+   - acompanhe a sequência dos vídeos do módulo e aprofunde o que eles explicam, com a mesma abordagem e a mesma terminologia do professor, inclusive os episódios introdutórios de uma série incluídos por causa da regra de séries; quando ajudar, ligue o texto ao vídeo (ex.: "Na aula 2, o professor mostra que…");
+   - use SOMENTE a legislação em vigor; se houve mudança recente, diga qual lei alterou (de preferência numa linha do tempo);
+   - cite a lei com número, ano e artigo (ex.: "art. 302 do Código de Processo Penal (Decreto-Lei 3.689/1941)") e transcreva só os trechos essenciais;
+   - NUNCA invente súmulas, julgados, números de processos, artigos ou autores. Cite súmula ou tese somente quando tiver certeza do número e do conteúdo; na dúvida, explique o entendimento sem citar número.
+
+   DIDÁTICA (obrigatório)
+   - do simples para o complexo: primeiro a ideia geral, depois os detalhes, as exceções e os casos difíceis;
+   - parágrafos curtos (até 5 linhas), uma ideia por parágrafo, frases diretas, na voz ativa;
+   - explique todo termo técnico na primeira vez em que aparecer, em linguagem simples, e marque-o em **negrito**;
+   - para cada instituto, responda de forma visível: o que é, para que serve, quando se aplica, quem pode/deve, prazo, forma e consequências (o que couber);
+   - use listas e subitens para esquematizar requisitos, espécies, classificações, efeitos e exceções, em vez de enumerar tudo num parágrafo;
+   - texto corrido explicativo continua essencial: as caixas e os esquemas complementam a explicação, não a substituem (no máximo cerca de 40% do texto dentro de caixas).
+
+   ESTRUTURA DE CADA APOSTILA (nesta ordem)
+   1. ":::objetivos": 3 a 5 objetivos começando por verbos ("Identificar…", "Diferenciar…", "Aplicar…");
+   2. "## Introdução": por que o tema importa, com uma situação concreta ou uma pergunta-problema;
+   3. ":::mapa": o MAPA MENTAL do módulo (visão geral, antes do conteúdo detalhado);
+   4. as seções de conteúdo ("## " e "### "), cada uma com: explicação; ":::conceito" para as definições centrais; a base legal com "> "; esquemas em lista; ":::exemplo" com um caso concreto resolvido passo a passo; ":::atencao" para pegadinhas de prova, erros comuns e exceções; ":::dica" para macetes, mnemônicos e associações que ajudem a memorizar; ":::juris" para súmulas e teses (só com certeza);
+   5. pelo menos um esquema visual: ":::fluxo" para procedimentos, fases, ritos e prazos em ordem; ":::linha" para evolução histórica ou legislativa; tabela para comparar institutos parecidos;
+   6. ":::resumo": resumo esquemático do módulo em tópicos curtos (o que o aluno precisa levar para a prova);
+   7. "## Para revisar": 3 a 5 perguntas numeradas, seguidas de ":::gabarito" com a resposta comentada de cada uma.
+   Mínimo em cada apostila: 1 mapa mental, 2 caixas de conceito, 1 exemplo prático, 1 caixa de atenção, 1 dica para memorizar, 1 fluxo, linha do tempo ou tabela, o resumo esquemático e as perguntas com gabarito.${material !== 'unico' ? ' Quando o curso tratar de institutos parecidos (ex.: suspeição x impedimento x incompetência), a apostila do último módulo traz um "## Quadro comparativo" em tabela.' : ' Quando o curso tratar de institutos parecidos, inclua um "## Quadro comparativo" em tabela.'}
+
+   MARCAÇÕES (o portal as converte no PDF; não use outras)
+   - "## " título de seção; "### " subtítulo; **negrito** para termos importantes; *itálico* com moderação; uma linha em branco entre parágrafos;
+   - "- " item de lista; "  - " (dois espaços antes do hífen) subitem; "1. " lista numerada; "> " citação de artigo de lei;
+   - CAIXA DE DESTAQUE: uma linha ":::tipo Título opcional", o conteúdo (parágrafos e listas) e uma linha só com ":::" para fechar. Tipos: objetivos, conceito, atencao, dica, exemplo, juris, lei, resumo, gabarito. Não coloque uma caixa dentro de outra;
+   - MAPA MENTAL: ":::mapa Tema central", depois 3 a 6 ramos "- Ramo" e, abaixo de cada ramo, 2 a 4 detalhes "  - detalhe" (dois espaços antes do hífen); textos curtos, até 8 palavras por detalhe; feche com ":::";
+   - FLUXOGRAMA: ":::fluxo Título", um passo por linha "- Nome da etapa: o que acontece, quem faz e o prazo", na ordem; feche com ":::". LINHA DO TEMPO: ":::linha Título", um marco por linha "- 1941: o que aconteceu"; feche com ":::";
+   - TABELA (só para quadros comparativos): linhas no formato "| Critério | Instituto A | Instituto B |", a segunda linha "|---|---|---|", de 2 a 4 colunas, células curtas (até 15 palavras), a primeira coluna com o critério comparado;
+   - não use imagens, links, emojis nem caracteres especiais de desenho (setas, caixas); o portal desenha tudo;
+   - no JSON, o texto fica no campo "conteudo", numa única string, com as quebras de linha escritas como \\n (os dois espaços dos subitens ficam logo depois do \\n).
 7. ` : '6. '}Crie a CAPA do curso, coerente com a matéria e com o assunto. O portal monta a imagem final (1280×720) com o título, a área e o nome do portal; você define o conceito visual e desenha a ilustração:
    - "conceito": a ideia da capa em uma frase, ligada ao tema (por exemplo: Direito Penal, algemas e grades; Direito Ambiental, folhas e água; Direito de Família, casa e pessoas estilizadas; Direito do Trabalho, engrenagens e ferramentas; Direito Tributário, moedas e gráficos; Processo, martelo e autos);
    - "simbolo": o símbolo de reserva que mais combina com a matéria, escolhido nesta lista: ${Object.keys(CAPA_SIMBOLOS).join(', ')};
@@ -6419,7 +6614,7 @@ ${ap ? `6. Escreva ${material === 'unico' ? 'a apostila do curso' : 'uma apostil
    - "svg": uma ilustração vetorial ORIGINAL que represente o assunto, em estilo plano e elegante (linhas e formas geométricas simples), com viewBox "0 0 600 600" e fundo transparente (não desenhe retângulo de fundo). Use de 2 a 4 cores em harmonia com "corFundo" e "corDestaque", pensadas para aparecer sobre fundo escuro. Use somente os elementos svg, g, path, circle, ellipse, rect, line, polyline, polygon e linearGradient. É PROIBIDO: texto, letras ou números; logotipos, marcas, brasões, bandeiras e símbolos oficiais; pessoas reais ou reconhecíveis; imagens externas, scripts e links. Escreva os atributos do SVG com aspas simples, para não quebrar o JSON, e mantenha o SVG com até 6.000 caracteres;
    - opcional: se você também gera imagens, crie uma imagem capa.png de 1280×720, sem nenhum texto, com o mesmo conceito; eu posso enviá-la depois no editor do curso.
 ${ap ? '8' : '7'}. Elabore a avaliação final com base no conteúdo das aulas${ap ? ' e das apostilas' : ''}: questões de múltipla escolha, com 5 alternativas (A a E), apenas UMA correta, alternativas erradas plausíveis e uma explicação que diga por que a correta está certa. Sem "todas as anteriores" ou "nenhuma das anteriores". Misture questões fáceis, médias e difíceis. Distribua as questões por todos os módulos, na ordem do curso (as primeiras sobre o Módulo 1), e varie a posição da alternativa correta (índices de 0 a 4), sem repetir a mesma posição em sequência. Na explicação, cite o fundamento (artigo de lei e, se houver certeza, a súmula). As questões seguem a abordagem do professor dos vídeos.
-${ap ? '9' : '8'}. Antes de entregar, revise: links conferidos, o MESMO professor em todas as aulas (igual ao campo "instrutor"), capa coerente com o assunto e SVG sem texto, módulos e aulas na sequência cronológica do conteúdo, cada série de vídeos começando no seu episódio 1 e sem episódios pulados, nomes dos módulos idênticos em "aulas" e "materiais", duração dos vídeos perto de ${dm} minutos (média geral), ${ap ? 'leis e artigos citados nas apostilas conferidos, ' : ''}uma única alternativa correta por questão e JSON válido (aspas duplas, sem vírgula sobrando, sem comentários${ap ? ', aspas dentro dos textos escapadas como \\"' : ''}).
+${ap ? '9' : '8'}. Antes de entregar, revise: links conferidos, o MESMO professor em todas as aulas (igual ao campo "instrutor"), capa coerente com o assunto e SVG sem texto, módulos e aulas na sequência cronológica do conteúdo, cada série de vídeos começando no seu episódio 1 e sem episódios pulados, nomes dos módulos idênticos em "aulas" e "materiais", duração dos vídeos perto de ${dm} minutos (média geral), ${ap ? 'leis e artigos citados nas apostilas conferidos, cada apostila com objetivos, mapa mental, caixas (conceito, exemplo, atenção, dica), ao menos um fluxo, linha do tempo ou tabela, resumo esquemático e perguntas com gabarito, toda caixa aberta com ":::tipo" fechada com ":::", ' : ''}uma única alternativa correta por questão e JSON válido (aspas duplas, sem vírgula sobrando, sem comentários${ap ? ', aspas dentro dos textos escapadas como \\"' : ''}).
 
 ENTREGA
 Entregue o curso como um ARQUIVO chamado curso.json, para download. Se você não puder criar arquivos, responda SOMENTE com o conteúdo JSON, sem texto antes ou depois, para eu salvar como curso.json. Use exatamente este formato:
@@ -6457,7 +6652,7 @@ Entregue o curso como um ARQUIVO chamado curso.json, para download. Se você nã
       "modulo": "Módulo 1: Nome do módulo (o mesmo nome usado nas aulas${material === 'unico' ? '; na apostila única, use o último módulo' : ''})",
       "titulo": "Apostila: título do material",
       "descricao": "Uma frase sobre o que a apostila traz.",
-      "conteudo": "## Introdução\\n\\nTexto do primeiro parágrafo com **termo importante**.\\n\\n## Base legal\\n\\n> Art. 1º Texto essencial do artigo (Lei 0.000/0000).\\n\\n## Pontos-chave\\n\\n- Primeiro ponto\\n- Segundo ponto\\n\\n## Para revisar\\n\\n1. Primeira pergunta?\\n2. Segunda pergunta?"
+      "conteudo": ":::objetivos\\n- Identificar…\\n- Diferenciar…\\n:::\\n\\n## Introdução\\n\\nSituação concreta que mostra por que o tema importa, com **termo importante** explicado.\\n\\n:::mapa Tema do módulo\\n- Conceito\\n  - detalhe curto\\n  - detalhe curto\\n- Requisitos\\n  - detalhe curto\\n- Efeitos\\n  - detalhe curto\\n:::\\n\\n## Conceito e fundamentos\\n\\nExplicação em parágrafos curtos.\\n\\n:::conceito Nome do instituto\\nDefinição clara em uma ou duas frases.\\n:::\\n\\n> Art. 1º Texto essencial do artigo (Lei 0.000/0000).\\n\\n:::exemplo\\nCaso concreto resolvido passo a passo.\\n:::\\n\\n:::atencao\\nPegadinha comum em prova.\\n:::\\n\\n:::dica\\nMacete para memorizar.\\n:::\\n\\n:::fluxo Procedimento\\n- Etapa 1: o que acontece e o prazo\\n- Etapa 2: o que acontece e o prazo\\n:::\\n\\n| Critério | Instituto A | Instituto B |\\n|---|---|---|\\n| Finalidade | … | … |\\n\\n:::resumo\\n- Ponto essencial 1\\n- Ponto essencial 2\\n:::\\n\\n## Para revisar\\n\\n1. Primeira pergunta?\\n2. Segunda pergunta?\\n\\n:::gabarito\\n1. Resposta comentada.\\n2. Resposta comentada.\\n:::"
     }
   ],` : ''}
   "questoes": [
@@ -6481,7 +6676,7 @@ const MODELO_CURSO = {
     { modulo: 'Módulo 1: Introdução', titulo: 'Título da segunda aula', url: 'https://youtu.be/XXXXXXXXXXX', professor: 'O mesmo nome do campo instrutor', canal: 'Nome do canal', duracao: 30, descricao: '', observacao: '' }
   ],
   materiais: [
-    { modulo: 'Módulo 1: Introdução', titulo: 'Apostila do módulo 1', descricao: 'Resumo do conteúdo do módulo.', conteudo: '## Introdução\n\nTexto do primeiro parágrafo, com **termo importante**.\n\n## Base legal\n\n> Art. 1º Texto essencial do artigo (Lei 0.000/0000).\n\n## Pontos-chave\n\n- Primeiro ponto\n- Segundo ponto\n\n## Para revisar\n\n1. Primeira pergunta?\n2. Segunda pergunta?' }
+    { modulo: 'Módulo 1: Introdução', titulo: 'Apostila do módulo 1', descricao: 'Resumo do conteúdo do módulo.', conteudo: ':::objetivos\n- Identificar o conceito\n- Diferenciar os institutos\n:::\n\n## Introdução\n\nSituação concreta que mostra por que o tema importa, com **termo importante**.\n\n:::mapa Tema do módulo\n- Conceito\n  - detalhe curto\n  - detalhe curto\n- Requisitos\n  - detalhe curto\n- Efeitos\n  - detalhe curto\n:::\n\n## Base legal\n\n> Art. 1º Texto essencial do artigo (Lei 0.000/0000).\n\n:::atencao\nPegadinha comum em prova.\n:::\n\n:::resumo\n- Primeiro ponto\n- Segundo ponto\n:::\n\n## Para revisar\n\n1. Primeira pergunta?\n\n:::gabarito\n1. Resposta comentada.\n:::' }
   ],
   questoes: [
     { enunciado: 'Texto da questão', alternativas: ['Alternativa A', 'Alternativa B', 'Alternativa C', 'Alternativa D', 'Alternativa E'], correta: 0, explicacao: 'Por que a alternativa A está correta.' }
@@ -6525,7 +6720,7 @@ function importarCurso(onCriado, { inicio = 1 } = {}) {
           <label>Questões da avaliação<select name="questoes">${[5, 10, 15, 20].map(n => `<option ${n === R.questoes ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
         <label>Duração média de cada videoaula<select name="duracao">${[15, 20, 30, 45, 60].map(n => `<option value="${n}" ${n === 30 ? 'selected' : ''}>${n} minutos</option>`).join('')}</select><span class="hint">As aulas vêm sempre na sequência cronológica do conteúdo, e cada série de vídeos entra a partir do episódio 1.</span></label>
         <div class="row2"><label>Material em PDF (apostila)<select name="material"><option value="modulo" selected>Uma apostila por módulo</option><option value="unico">Uma apostila para o curso todo</option><option value="nenhum">Sem apostila</option></select></label>
-          <label>Tamanho de cada apostila<select name="tamanho"><option value="curta">Curta (2 a 3 páginas)</option><option value="media" selected>Média (4 a 6 páginas)</option><option value="completa">Completa (8 a 10 páginas)</option></select></label></div>
+          <label>Tamanho de cada apostila<select name="tamanho"><option value="curta">Curta (3 a 5 páginas)</option><option value="media" selected>Média (6 a 9 páginas)</option><option value="completa">Completa (11 a 15 páginas)</option></select></label></div>
         <label>Carga horária do certificado (opcional)<input name="carga" type="number" min="1" max="999" placeholder="Em branco: a IA calcula pela duração"></label>
         <label>Orientações adicionais (opcional)<textarea name="extra" rows="2" maxlength="600" placeholder="Ex.: dar ênfase à jurisprudência do STJ; incluir uma aula sobre a Lei 13.964/2019"></textarea></label>
         <label>Prompt pronto<textarea id="imp-prompt" rows="9" readonly class="imp-prompt"></textarea></label>
