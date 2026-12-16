@@ -697,6 +697,13 @@ body.modo-foco{overflow:hidden}
 .player.protegido .tampa{position:absolute;top:0;right:0;width:72px;height:60px;background:transparent;z-index:2}
 .leitor canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer-events:none}
 @media print{.leitor,.player{display:none!important}}
+/* Baixar e imprimir o material de apoio */
+.lt-sep{width:1px;height:22px;background:rgba(255,255,255,.18);margin:0 2px}
+.lt-bar .icon-btn:disabled{opacity:.45;cursor:progress}
+.mat-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#print-pdf{display:none}
+@media print{body.imprimindo-pdf{background:#fff!important;margin:0!important;padding:0!important}body.imprimindo-pdf>*:not(#print-pdf){display:none!important}body.imprimindo-pdf #print-pdf{display:block!important}#print-pdf img{display:block;max-width:100%;max-height:100vh;width:auto;height:auto;margin:0 auto;break-after:page;page-break-after:always}#print-pdf img:last-child{break-after:auto;page-break-after:auto}}
+@media (max-width:420px){.lt-pg-l{display:none}.lt-bar{gap:2px;padding:8px 6px}.lt-bar .icon-btn{width:34px}.lt-zoom button{width:32px}}
 /* ===== Componentes refinados ===== */
 .segb{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--linha-2);border-radius:10px;padding:3px;gap:2px}
 .segb button{border:0;background:transparent;border-radius:8px;padding:.5em 1.1em;font:600 .84rem var(--sans);color:var(--cinza);cursor:pointer;white-space:nowrap}
@@ -1651,6 +1658,7 @@ const I = {
   card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+  printer: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   gavel: '<path d="M12 6l3-3 6 6-3 3z"/><path d="M15 9l-9 9"/><path d="M3 21h9"/>',
@@ -3063,7 +3071,11 @@ async function viewMaterial(main, id) {
   let player;
   if (!src) player = `<div class="card empty"><p>Arquivo indisponível.</p></div>`;
   else if (emb && m.tipo !== 'pdf') player = midiaPlayer(m.url, m.tipo, m.titulo, m.disciplina || '');
-  else if (emb) player = `<div class="player protegido"><iframe class="pdf-frame" src="${esc(emb)}" title="${esc(m.titulo)}"></iframe><span class="tampa" aria-hidden="true"></span></div>`;
+  else if (emb) {
+    const gid = (emb.match(/drive\.google\.com\/file\/d\/([\w-]+)/) || [])[1];
+    player = `<div class="player protegido"><iframe class="pdf-frame" src="${esc(emb)}" title="${esc(m.titulo)}"></iframe><span class="tampa" aria-hidden="true"></span></div>`
+      + (gid ? `<div class="mat-acoes"><a class="btn ghost sm" id="mat-baixar" href="https://drive.google.com/uc?export=download&id=${esc(gid)}" target="_blank" rel="noopener">${ic('download', 14)} Baixar PDF</a><a class="btn ghost sm" href="https://drive.google.com/file/d/${esc(gid)}/view" target="_blank" rel="noopener" title="Abre o arquivo no Google Drive, onde há o botão de imprimir">${ic('printer', 14)} Abrir para imprimir</a></div>` : '');
+  }
   else if (m.tipo === 'pdf') player = '<div id="leitor-box"></div>';
   else if (m.tipo === 'video') player = `<div class="player"><video controls controlsList="nodownload" preload="metadata" src="${esc(safeURL(src))}"></video></div>`;
   else if (m.tipo === 'audio') player = `<div class="player audio-box">${ART.thumb('audio')}<h3 style="color:#fff;margin-top:12px">${esc(m.titulo)}</h3><div style="color:#c6cbd8">${esc(m.disciplina || '')}</div><audio controls controlsList="nodownload" preload="metadata" src="${esc(safeURL(src))}"></audio></div>`;
@@ -3076,6 +3088,7 @@ async function viewMaterial(main, id) {
     ${m.descricao ? `<div class="card pad article" style="margin-top:22px"><h4>Sobre este material</h4><div class="body">${paras(m.descricao)}</div></div>` : ''}
   </div>`;
   registrar('view', m.id);
+  const mb = $('#mat-baixar'); if (mb) mb.onclick = () => registrar('download', m.id);
   ytAtivarTodos(main);
   const lb = $('#leitor-box'); if (lb && src) await montarLeitor(lb, src, m);
 }
@@ -3085,13 +3098,78 @@ async function viewMaterial(main, id) {
    Mostra as páginas na largura da tela, com zoom, tela cheia e retomada
    da leitura. Só as páginas perto da tela ficam desenhadas (economiza memória). */
 const ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3];
+/* Baixar e imprimir o material de apoio em PDF */
+const nomePDF = m => nomeArquivo(m?.titulo || 'material').replace(/\.png$/, '.pdf');
+async function blobPDF(src) {
+  const r = await fetch(src); if (!r.ok) throw new Error('Não foi possível obter o arquivo PDF.');
+  const b = await r.blob(); return b.type === 'application/pdf' ? b : new Blob([b], { type: 'application/pdf' });
+}
+async function baixarPDF(src, m) {
+  let blob;
+  try { blob = await blobPDF(src); }
+  catch (e) { console.warn(e); const w = window.open(src, '_blank', 'noopener'); if (!w) throw new Error('Não foi possível baixar o PDF.'); return; }
+  baixarBlob(blob, nomePDF(m));
+  if (m?.id) registrar('download', m.id);
+  toast('Download do PDF iniciado.');
+}
+// Chrome, Edge e Firefox no computador imprimem o próprio PDF (texto nítido).
+// Safari, iPhone/iPad e Android não imprimem PDF dentro de um iframe: as páginas são desenhadas e impressas como imagens.
+const imprimeNativo = () => !isIOS && !isMobile() && !/android/i.test(navigator.userAgent) && !/^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+async function imprimirPDF(src, m, doc) {
+  if (imprimeNativo()) {
+    const u = URL.createObjectURL(await blobPDF(src));
+    const f = document.createElement('iframe');
+    f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1;
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
+    const limpar = () => { f.remove(); URL.revokeObjectURL(u); };
+    await new Promise((ok, falha) => {
+      f.onload = () => setTimeout(() => {
+        try { f.contentWindow.focus(); f.contentWindow.print(); ok(); } catch (e) { falha(e); }
+      }, 400);
+      f.onerror = falha; f.src = u; document.body.appendChild(f);
+    }).catch(() => { limpar(); return imprimirPaginas(src, m, doc); });
+    setTimeout(limpar, 120000);
+    return;
+  }
+  return imprimirPaginas(src, m, doc);
+}
+async function imprimirPaginas(src, m, doc) {
+  const pdfjs = await carregarPdfJs();
+  const proprio = !doc; if (proprio) doc = await pdfjs.getDocument({ url: src, isEvalSupported: false }).promise;
+  $('#print-pdf')?.remove();
+  const box = document.createElement('div'); box.id = 'print-pdf';
+  const urls = [];
+  try {
+    const n = doc.numPages;
+    for (let i = 1; i <= n; i++) {
+      toast(`Preparando a impressão: página ${i} de ${n}…`);
+      const pg = await doc.getPage(i), v1 = pg.getViewport({ scale: 1 });
+      const vp = pg.getViewport({ scale: Math.min(2.2, 1800 / Math.max(v1.width, v1.height)) }); // ~160-200 dpi
+      const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+      const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+      await pg.render({ canvasContext: ctx, viewport: vp }).promise;
+      const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9)); cv.width = cv.height = 0;
+      const img = new Image(); img.alt = `Página ${i}`; img.src = URL.createObjectURL(b); urls.push(img.src);
+      await img.decode().catch(() => {}); box.appendChild(img);
+    }
+  } finally { if (proprio) try { doc.destroy(); } catch {} }
+  document.body.appendChild(box); document.body.classList.add('imprimindo-pdf');
+  const tituloAntes = document.title; document.title = m?.titulo || tituloAntes;
+  const fim = () => { window.removeEventListener('afterprint', fim); document.body.classList.remove('imprimindo-pdf'); document.title = tituloAntes; box.remove(); urls.forEach(u => URL.revokeObjectURL(u)); };
+  window.addEventListener('afterprint', fim);
+  toast('Abrindo a impressão…');
+  setTimeout(() => window.print(), 60);
+}
 async function montarLeitor(box, src, m) {
   const chave = 'agora-pg-' + m.id;
   box.innerHTML = `<div class="leitor" id="leitor">
     <div class="lt-bar">
       <button class="icon-btn" data-a="fechar" aria-label="Sair da tela cheia">${ic('back', 20)}</button>
-      <span class="lt-pg" aria-live="polite">Página <b id="lt-n">1</b> de <span id="lt-t">…</span></span>
+      <span class="lt-pg" aria-live="polite"><span class="lt-pg-l">Página </span><b id="lt-n">1</b> de <span id="lt-t">…</span></span>
       <div class="lt-zoom"><button data-a="menos" aria-label="Diminuir zoom">−</button><span id="lt-z">Ajustado</span><button data-a="mais" aria-label="Aumentar zoom">+</button></div>
+      <span class="lt-sep" aria-hidden="true"></span>
+      <button class="icon-btn" data-a="baixar" aria-label="Baixar o PDF" title="Baixar o PDF">${ic('download', 19)}</button>
+      <button class="icon-btn" data-a="imprimir" aria-label="Imprimir o PDF" title="Imprimir">${ic('printer', 19)}</button>
       <button class="icon-btn" data-a="cheia" aria-label="Ler em tela cheia" title="Tela cheia">${ic('expand', 19)}</button>
     </div>
     <div class="lt-pages" id="lt-pages"><div class="loading" style="color:#dfe3ea;width:100%">Abrindo o PDF…</div></div>
@@ -3157,12 +3235,20 @@ async function montarLeitor(box, src, m) {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'mais') zoom(1); if (a === 'menos') zoom(-1);
     if (a === 'cheia') cheia(!L.classList.contains('cheio')); if (a === 'fechar') cheia(false);
+    if (a === 'baixar' || a === 'imprimir') {
+      const b = e.target.closest('[data-a]'); if (b.disabled) return; b.disabled = true;
+      try { if (a === 'baixar') await baixarPDF(src, m); else await imprimirPDF(src, m, doc); }
+      catch (err) { console.warn(err); toast(err.message || 'Não foi possível concluir. Tente de novo.', true); }
+      finally { b.disabled = false; }
+    }
   });
   L.addEventListener('contextmenu', e => e.preventDefault());
   L.addEventListener('dragstart', e => e.preventDefault());
   const esc_ = e => {
     if (e.key === 'Escape' && L.classList.contains('cheio')) cheia(false);
-    if ((e.ctrlKey || e.metaKey) && /^[sp]$/i.test(e.key)) { e.preventDefault(); toast('Este material pode ser lido apenas no portal.'); }
+    if ((e.ctrlKey || e.metaKey) && /^[sp]$/i.test(e.key) && L.isConnected && $$('.leitor').pop() === L) {
+      e.preventDefault(); $(`[data-a=${e.key.toLowerCase() === 's' ? 'baixar' : 'imprimir'}]`, L)?.click();
+    }
   };
   document.addEventListener('keydown', esc_);
   let tRes; const onRes = () => { clearTimeout(tRes); tRes = setTimeout(() => { const k = atual; [...desenhadas.keys()].forEach(apagar); dimensionar(); irPara(k); pags.forEach(el => { io.unobserve(el); io.observe(el); }); }, 200); };
